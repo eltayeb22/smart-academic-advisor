@@ -11,7 +11,26 @@ from utils.transcript_parser import (
     CourseRecord,
     RegisteredCourseRecord,
     StudentRecord,
+    semester_sort_key,
 )
+
+
+def _normalize_imported_course_code(code: str, catalog: Optional[CourseCatalog] = None) -> str:
+    """Normalizes common portal variants (e.g. 9-digit '020000001' -> '02-00-00001', 'Math0' -> 'MATH000')."""
+    cleaned = code.strip()
+    if not cleaned:
+        return cleaned
+    if re.fullmatch(r"\d{9}", cleaned):
+        hyphenated = f"{cleaned[:2]}-{cleaned[2:4]}-{cleaned[4:]}"
+        if not catalog or catalog.get_course(hyphenated):
+            return hyphenated
+    if cleaned.lower() in {"math0", "math00", "math000"} and catalog and catalog.get_course("MATH000"):
+        return "MATH000"
+    if catalog:
+        match = catalog.get_course(cleaned)
+        if match:
+            return match.code
+    return cleaned
 
 VALID_GRADES = set(GRADE_POINTS.keys()) | {"N/A", "NA", ""}
 
@@ -398,11 +417,13 @@ Rules:
     for item in parsed.get("completed_courses") or []:
         if not isinstance(item, dict):
             continue
-        code = str(item.get("course_code") or "").strip()
-        if not code:
+        raw_code = str(item.get("course_code") or "").strip()
+        if not raw_code:
             continue
+        code = _normalize_imported_course_code(raw_code, catalog)
         cat_match = catalog.get_course(code) if catalog else None
-        hrs = _safe_credit_hours(item.get("credit_hours"), cat_match.credit_hours if cat_match else 3)
+        raw_hrs = item.get("credit_hours")
+        hrs = cat_match.credit_hours if cat_match is not None and raw_hrs in (None, "") else _safe_credit_hours(raw_hrs, cat_match.credit_hours if cat_match else 3)
         grade = normalize_grade(item.get("grade") or "F")
         if grade == "N/A":
             grade = "F"
@@ -417,15 +438,29 @@ Rules:
         rec.passed = rec.check_passed()
         completed_records.append(rec)
 
+    # Sort extracted attempts chronologically (oldest first) so UI tables and retakes read clearly
+    completed_records = [
+        rec
+        for _, rec in sorted(
+            enumerate(completed_records),
+            key=lambda pair: (
+                semester_sort_key(pair[1].semester) or (9999, 9),
+                pair[0],
+            ),
+        )
+    ]
+
     registered_records: List[RegisteredCourseRecord] = []
     for item in parsed.get("registered_courses") or []:
         if not isinstance(item, dict):
             continue
-        code = str(item.get("course_code") or "").strip()
-        if not code:
+        raw_code = str(item.get("course_code") or "").strip()
+        if not raw_code:
             continue
+        code = _normalize_imported_course_code(raw_code, catalog)
         cat_match = catalog.get_course(code) if catalog else None
-        hrs = _safe_credit_hours(item.get("credit_hours"), cat_match.credit_hours if cat_match else 3)
+        raw_hrs = item.get("credit_hours")
+        hrs = cat_match.credit_hours if cat_match is not None and raw_hrs in (None, "") else _safe_credit_hours(raw_hrs, cat_match.credit_hours if cat_match else 3)
         registered_records.append(
             RegisteredCourseRecord(
                 course_code=code,
@@ -461,13 +496,13 @@ def build_student_record_from_extracted(extracted: Dict[str, Any]) -> StudentRec
         registered_courses=extracted.get("registered_courses", []),
     )
     record.recalculate_academic_metrics()
-    # Infer academic level from completed credits (35 credits per level in 140-credit program)
+    # Infer academic level from completed credits (Bylaws Article 11: 0-28, 29-64, 65-98, 99-140)
     credits = record.total_completed_credits
-    if credits >= 105:
+    if credits >= 99:
         record.academic_level = 4
-    elif credits >= 70:
+    elif credits >= 65:
         record.academic_level = 3
-    elif credits >= 35:
+    elif credits >= 29:
         record.academic_level = 2
     else:
         record.academic_level = 1

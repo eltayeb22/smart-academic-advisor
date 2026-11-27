@@ -1,8 +1,40 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Tuple
 from pydantic import BaseModel, Field
 import json
+import re
 from pathlib import Path
 from config import GRADE_POINTS
+
+_SEMESTER_PATTERN = re.compile(
+    r"(fall|spring|summer|خريف|ربيع|صيف|الأول|الاول|الثاني|الصيفي)\s*[-/]?\s*(\d{4})(?:\s*/\s*(\d{4}))?",
+    re.IGNORECASE,
+)
+
+
+def semester_sort_key(semester: Optional[str]) -> Optional[Tuple[int, int]]:
+    """
+    Converts a semester label (e.g. 'Fall 2024/2025', 'Spring 2024/2025', 'Spring 2025')
+    into a unified chronological (calendar_year, term_rank) tuple:
+      - In academic year Y1/Y2: Fall=(Y1, 3), Spring=(Y1+1, 1), Summer=(Y1+1, 2).
+      - In single calendar year Y: Spring=(Y, 1), Summer=(Y, 2), Fall=(Y, 3).
+    Returns None if the semester cannot be parsed (e.g. 'Unknown').
+    """
+    if not semester:
+        return None
+    match = _SEMESTER_PATTERN.search(semester.strip())
+    if not match:
+        return None
+    term_raw = match.group(1).lower()
+    year1 = int(match.group(2))
+    has_range = match.group(3) is not None
+
+    if term_raw in {"fall", "خريف", "الأول", "الاول"}:
+        return (year1, 3)
+    if term_raw in {"spring", "ربيع", "الثاني"}:
+        return (year1 + 1 if has_range else year1, 1)
+    if term_raw in {"summer", "صيف", "الصيفي"}:
+        return (year1 + 1 if has_range else year1, 2)
+    return None
 
 class CourseRecord(BaseModel):
     course_code: str
@@ -58,6 +90,17 @@ class StudentRecord(BaseModel):
         self.total_quality_points = round(total_pts, 4)
         self.current_gpa = round(total_pts / total_attempted_credits, 4) if total_attempted_credits > 0 else 0.0
 
+        # Derive academic level per Bylaws Article 11 when courses are present
+        if self.completed_courses:
+            if self.total_completed_credits >= 99:
+                self.academic_level = 4
+            elif self.total_completed_credits >= 65:
+                self.academic_level = 3
+            elif self.total_completed_credits >= 29:
+                self.academic_level = 2
+            else:
+                self.academic_level = 1
+
     def calculate_total_completed_credits(self) -> int:
         """Dynamically sums the credit hours of all successfully passed unique courses."""
         unique = self.get_latest_unique_courses()
@@ -68,34 +111,52 @@ class StudentRecord(BaseModel):
 
     def get_latest_unique_courses(self) -> Dict[str, CourseRecord]:
         """
-        Returns a dictionary mapping each course_code to its latest attempt,
-        following the college bylaws repetition rules.
+        Returns a dictionary mapping each normalized course_code to its chronologically
+        latest attempt, following college bylaws repetition rules even if courses are
+        listed newest-first (as in many SIS portals).
         """
         unique_map: Dict[str, CourseRecord] = {}
+        unique_sem_keys: Dict[str, Optional[Tuple[int, int]]] = {}
         for c in self.completed_courses:
-            unique_map[c.course_code] = c
+            norm_code = c.course_code.strip().upper()
+            cand_sem = semester_sort_key(c.semester)
+            if norm_code not in unique_map:
+                unique_map[norm_code] = c
+                unique_sem_keys[norm_code] = cand_sem
+                continue
+
+            prev_sem = unique_sem_keys[norm_code]
+            if cand_sem is not None and prev_sem is not None:
+                if cand_sem >= prev_sem:
+                    unique_map[norm_code] = c
+                    unique_sem_keys[norm_code] = cand_sem
+            else:
+                # Preserve list order when either attempt lacks a parseable semester
+                unique_map[norm_code] = c
+                unique_sem_keys[norm_code] = cand_sem
         return unique_map
 
     def get_passed_course_codes(self) -> List[str]:
         """Returns course codes that the student has passed in any attempt."""
-        passed_codes = set()
+        passed_codes: Dict[str, str] = {}
         for c in self.completed_courses:
             is_passed = c.passed if c.passed is not None else c.check_passed()
             if is_passed:
-                passed_codes.add(c.course_code)
-        return list(passed_codes)
+                passed_codes[c.course_code.strip().upper()] = c.course_code
+        return list(passed_codes.values())
 
     def get_failed_course_codes(self) -> List[str]:
         """
         Returns course codes currently failed and NOT yet cleared by a successful repeat.
         """
-        passed = set(self.get_passed_course_codes())
-        failed = set()
+        passed = {code.strip().upper() for code in self.get_passed_course_codes()}
+        failed: Dict[str, str] = {}
         for c in self.completed_courses:
+            norm_code = c.course_code.strip().upper()
             is_passed = c.passed if c.passed is not None else c.check_passed()
-            if not is_passed and c.course_code not in passed:
-                failed.add(c.course_code)
-        return list(failed)
+            if not is_passed and norm_code not in passed:
+                failed[norm_code] = c.course_code
+        return list(failed.values())
 
 class CourseInfo(BaseModel):
     code: str

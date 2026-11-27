@@ -177,6 +177,30 @@ def test_system():
     assert big_data_ar["found"] is True and big_data_ar["matches"][0]["code"] == "02-24-01401"
     print("Course lookup tool (EN/AR/code + resolved prerequisites): OK")
 
+    # 7e. Chronological newest-first retake handling (SIS portal descending order)
+    newest_first = StudentRecord(
+        student_id="SIS1",
+        student_name="SIS Student",
+        major="DS",
+        current_gpa=0.0,
+        total_completed_credits=0,
+        total_quality_points=0.0,
+        completed_courses=[
+            # Retake appears ABOVE original F in SIS table
+            CourseRecord(course_code="02-24-00102", course_title="Calculus", credit_hours=3, grade="D", semester="Spring 2024/2025"),
+            CourseRecord(course_code="02-24-00102", course_title="Calculus", credit_hours=3, grade="F", semester="Fall 2024/2025"),
+            CourseRecord(course_code="02-24-00205", course_title="ML", credit_hours=3, grade="D", semester="Spring 2025/2026"),
+            CourseRecord(course_code="02-24-00205", course_title="ML", credit_hours=3, grade="F", semester="Summer 2024/2025"),
+            CourseRecord(course_code="02-00-00001", course_title="CT", credit_hours=2, grade="B+", semester="Fall 2025/2026"),
+            CourseRecord(course_code="02-00-00001", course_title="CT", credit_hours=2, grade="C", semester="Fall 2024/2025"),
+        ],
+    )
+    newest_first.recalculate_academic_metrics()
+    assert newest_first.total_completed_credits == 8, f"Expected 8 credits, got {newest_first.total_completed_credits}"
+    assert newest_first.total_quality_points == 12.666, f"Expected 12.666 points, got {newest_first.total_quality_points}"
+    assert newest_first.get_failed_course_codes() == []
+    print("Chronological retake resolution (newest-first SIS order): OK")
+
     print("\nALL CORE LOGIC TESTS PASSED SUCCESSFULLY!")
 
 

@@ -56,10 +56,52 @@ export function calculateCoursePoints(grade: string, creditHours: number): numbe
   return Number((rate * creditHours).toFixed(4));
 }
 
+export function parseSemesterSortKey(semester?: string | null): number | null {
+  if (!semester) return null;
+  const match = semester
+    .trim()
+    .match(/(fall|spring|summer|خريف|ربيع|صيف|الأول|الاول|الثاني|الصيفي)\s*[-/]?\s*(\d{4})(?:\s*\/\s*(\d{4}))?/i);
+  if (!match) return null;
+
+  const term = match[1].toLowerCase();
+  const year1 = Number(match[2]);
+  const hasRange = Boolean(match[3]);
+
+  if (["fall", "خريف", "الأول", "الاول"].includes(term)) {
+    return year1 * 10 + 3;
+  }
+  if (["spring", "ربيع", "الثاني"].includes(term)) {
+    return (hasRange ? year1 + 1 : year1) * 10 + 1;
+  }
+  if (["summer", "صيف", "الصيفي"].includes(term)) {
+    return (hasRange ? year1 + 1 : year1) * 10 + 2;
+  }
+  return null;
+}
+
 export function getLatestUniqueCourses(courses: CourseRecord[]): Map<string, CourseRecord> {
   const map = new Map<string, CourseRecord>();
+  const semKeys = new Map<string, number | null>();
+
   for (const c of courses) {
-    map.set(c.course_code.toUpperCase(), c);
+    const code = c.course_code.trim().toUpperCase();
+    const candKey = parseSemesterSortKey(c.semester);
+    if (!map.has(code)) {
+      map.set(code, c);
+      semKeys.set(code, candKey);
+      continue;
+    }
+
+    const prevKey = semKeys.get(code) ?? null;
+    if (candKey !== null && prevKey !== null) {
+      if (candKey >= prevKey) {
+        map.set(code, c);
+        semKeys.set(code, candKey);
+      }
+    } else {
+      map.set(code, c);
+      semKeys.set(code, candKey);
+    }
   }
   return map;
 }
@@ -112,12 +154,12 @@ export function recalculateStudentRecord(record: StudentRecord): StudentRecord {
       currentGpa < 2.0 ? "إنذار أكاديمي (Probation)" : "حالة أكاديمية جيدة (Good Standing)";
   }
 
-  // Auto-derive academic level from completed credits (140 credits / 4 levels = 35 credits per level)
+  // Auto-derive academic level from completed credits (Bylaws Article 11: 0-28, 29-64, 65-98, 99-140)
   let academicLevel = record.academic_level || 1;
   if (completed_courses.length > 0) {
-    if (totalCompletedCredits >= 105) academicLevel = 4;
-    else if (totalCompletedCredits >= 70) academicLevel = 3;
-    else if (totalCompletedCredits >= 35) academicLevel = 2;
+    if (totalCompletedCredits >= 99) academicLevel = 4;
+    else if (totalCompletedCredits >= 65) academicLevel = 3;
+    else if (totalCompletedCredits >= 29) academicLevel = 2;
     else academicLevel = 1;
   }
 
