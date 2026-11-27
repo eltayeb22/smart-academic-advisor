@@ -341,9 +341,147 @@ def analyze_academic_standing() -> Dict[str, Any]:
         "advisor_guidance": guidance
     }
 
+
+def _normalize_search_text(text: str) -> str:
+    """Normalizes Arabic and English text for tolerant course lookup."""
+    s = (text or "").strip().lower()
+    for src, dst in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ة", "ه"), ("ى", "ي"), ("ؤ", "و"), ("ئ", "ي")):
+        s = s.replace(src, dst)
+    for ch in ("-", "_", "(", ")", "/", ":", "،", ","):
+        s = s.replace(ch, " ")
+    return " ".join(s.split())
+
+
+def lookup_course_info(query: str) -> Dict[str, Any]:
+    """
+    يبحث في دليل المقررات (Course Catalog) عن أي مقرر باستخدام اسمه بالعربية أو الإنجليزية أو رمزه/كوده،
+    ويُرجع تفاصيله الكاملة: المتطلبات السابقة (بالكود والاسم)، سلسلة المتطلبات، المقررات التي يفتحها،
+    الساعات المعتمدة، المستوى، الوصف، وهل الطالب الحالي مؤهل لتسجيله أم لا.
+
+    Args:
+        query: اسم المقرر (جزئي أو كامل، عربي أو إنجليزي) أو كوده. مثال: "big data" أو "تحليلات البيانات الضخمة" أو "02-24-01401".
+    """
+    catalog = _get_active_catalog()
+    student = _get_active_student()
+
+    passed_codes = {c.strip().upper() for c in student.get_passed_course_codes()}
+    failed_codes = {c.strip().upper() for c in student.get_failed_course_codes()}
+    registered_codes = {r.course_code.strip().upper() for r in student.registered_courses}
+
+    norm_query = _normalize_search_text(query)
+    if not norm_query:
+        return {"query": query, "found": False, "matches": [], "message": "يرجى إدخال اسم المقرر أو كوده للبحث."}
+
+    query_tokens = [t for t in norm_query.split() if len(t) > 1 or t.isdigit()]
+    catalog_by_code = {c.code.strip().upper(): c for c in catalog.courses}
+
+    # Precompute reverse map: course_code -> courses that require it
+    unlocks_map: Dict[str, List[Dict[str, str]]] = {}
+    for c in catalog.courses:
+        for prereq in c.prerequisites:
+            p_up = prereq.strip().upper()
+            unlocks_map.setdefault(p_up, []).append({"code": c.code, "name": c.name})
+
+    scored: List[tuple[int, Any]] = []
+    for c in catalog.courses:
+        code_norm = _normalize_search_text(c.code)
+        name_norm = _normalize_search_text(c.name)
+        desc_norm = _normalize_search_text(c.description)
+        dept_norm = _normalize_search_text(c.department)
+        cat_norm = _normalize_search_text(c.category)
+
+        score = 0
+        if norm_query == code_norm or query.strip().upper() == c.code.strip().upper():
+            score += 100
+        elif norm_query in code_norm:
+            score += 70
+
+        if norm_query in name_norm:
+            score += 80
+
+        if query_tokens:
+            name_hits = sum(1 for t in query_tokens if t in name_norm or t in code_norm)
+            if name_hits == len(query_tokens):
+                score += 60
+            elif name_hits > 0:
+                score += name_hits * 20
+
+            desc_hits = sum(1 for t in query_tokens if t in desc_norm or t in dept_norm or t in cat_norm)
+            if desc_hits > 0 and score == 0:
+                score += desc_hits * 5
+
+        if score > 0:
+            scored.append((score, c))
+
+    scored.sort(key=lambda item: (-item[0], item[1].level, item[1].code))
+    top_courses = [c for _, c in scored[:5]]
+
+    if not top_courses:
+        return {
+            "query": query,
+            "found": False,
+            "matches": [],
+            "total_catalog_courses": len(catalog.courses),
+            "message": f"لم يتم العثور على مقرر يطابق '{query}' في دليل المقررات."
+        }
+
+    matches = []
+    for c in top_courses:
+        code_up = c.code.strip().upper()
+        prereq_details = []
+        missing_prereqs = []
+        for p_code in c.prerequisites:
+            p_up = p_code.strip().upper()
+            p_course = catalog_by_code.get(p_up)
+            p_name = p_course.name if p_course else p_code
+            is_passed = p_up in passed_codes
+            entry = {
+                "code": p_course.code if p_course else p_code,
+                "name": p_name,
+                "completed_by_student": is_passed,
+            }
+            prereq_details.append(entry)
+            if not is_passed:
+                missing_prereqs.append({"code": entry["code"], "name": entry["name"]})
+
+        if code_up in passed_codes:
+            student_status = "مجتاز بنجاح (Passed)"
+        elif code_up in registered_codes:
+            student_status = "مسجل حالياً (Currently Registered)"
+        elif code_up in failed_codes:
+            student_status = "راسب ويتطلب إعادة (Failed - Repeat Required)"
+        elif not missing_prereqs:
+            student_status = "متاح للتسجيل الآن (Eligible)"
+        else:
+            student_status = "غير متاح حالياً لعدم استيفاء المتطلبات السابقة (Blocked)"
+
+        matches.append({
+            "code": c.code,
+            "name": c.name,
+            "credit_hours": c.credit_hours,
+            "level": c.level,
+            "department": c.department,
+            "category": c.category,
+            "description": c.description,
+            "prerequisites": prereq_details,
+            "has_prerequisites": len(prereq_details) > 0,
+            "missing_prerequisites_for_student": missing_prereqs,
+            "student_eligibility_status": student_status,
+            "unlocks_courses": unlocks_map.get(code_up, []),
+        })
+
+    return {
+        "query": query,
+        "found": True,
+        "matches_count": len(matches),
+        "matches": matches,
+    }
+
+
 # Export list of callable functions for the GenAI agent
 ADVISOR_TOOLS = [
     calculate_projected_gpa,
     get_eligible_courses,
-    analyze_academic_standing
+    analyze_academic_standing,
+    lookup_course_info,
 ]

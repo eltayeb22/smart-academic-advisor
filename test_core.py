@@ -163,6 +163,20 @@ def test_system():
     assert last_word_c0 in chunks[1]["text"], "Expected overlap between consecutive chunks"
     print("Bylaws thresholds (3.666/12/19), retake deduplication, case-insensitivity, chunk overlap: OK")
 
+    # 7d. Course catalog lookup tool (English, Arabic, and exact code)
+    from core.tools import lookup_course_info
+
+    big_data_en = lookup_course_info("big data")
+    assert big_data_en["found"] is True
+    top_match = big_data_en["matches"][0]
+    assert top_match["code"] == "02-24-01401"
+    prereq_codes = [p["code"] for p in top_match["prerequisites"]]
+    assert prereq_codes == ["02-24-00105", "02-24-00205", "02-24-00206"], f"Unexpected prereqs: {prereq_codes}"
+
+    big_data_ar = lookup_course_info("البيانات الضخمة")
+    assert big_data_ar["found"] is True and big_data_ar["matches"][0]["code"] == "02-24-01401"
+    print("Course lookup tool (EN/AR/code + resolved prerequisites): OK")
+
     print("\nALL CORE LOGIC TESTS PASSED SUCCESSFULLY!")
 
 

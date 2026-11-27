@@ -8,6 +8,7 @@ from core.tools import (
     calculate_projected_gpa,
     get_eligible_courses,
     analyze_academic_standing,
+    lookup_course_info,
     student_record_context,
 )
 from core.rag_engine import search_college_bylaws
@@ -41,8 +42,9 @@ def build_advisor_system_instruction(student: Optional[StudentRecord] = None) ->
 قواعد الإرشاد والردود الفورية:
 1. استخدم calculate_projected_gpa لحساب ومحاكاة الـ GPA بدقة رقمية ولا تخمن أبداً.
 2. استخدم get_eligible_courses لاقتراح جدول الفصل القادم (المواد مفلترة مسبقاً في بايثون).
-3. استعن بـ search_college_bylaws عند السؤال عن نصوص اللائحة والإنذارات والتخرج.
-4. أسلوبك: سريع، مباشر، مختصر، مرتب، وباللغة العربية الفصحى.
+3. استخدم lookup_course_info فوراً عند السؤال عن أي مقرر بالاسم (عربي أو إنجليزي) أو الكود لمعرفة متطلباته السابقة، ساعاته، مستواه، وصفه، والمقررات التي يفتحها، وحالة أهلية الطالب له — ولا تطلب من الطالب كود المقرر قبل البحث بهذه الأداة.
+4. استعن بـ search_college_bylaws عند السؤال عن نصوص اللائحة والإنذارات والتخرج.
+5. أسلوبك: سريع، مباشر، مختصر، مرتب، وباللغة العربية الفصحى (أو بلغة سؤال الطالب).
 """
     except Exception:
         return """أنت المرشد الأكاديمي الذكي. ساعد الطالب باحترافية وسرعة ودقة."""
@@ -82,6 +84,7 @@ class AcademicAdvisorAgent:
                 calculate_projected_gpa,
                 get_eligible_courses,
                 analyze_academic_standing,
+                lookup_course_info,
                 search_college_bylaws
             ]
 
