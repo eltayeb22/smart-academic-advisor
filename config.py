@@ -52,10 +52,11 @@ GRADE_POINTS = {
     "A+": 4.000,  # Alias
 }
 
-# Academic Regulations Rules
+# Academic Regulations Rules (Alexandria University Bylaws - Articles 12 & 22)
 PROBATION_GPA_THRESHOLD = 2.00
+HONORS_GPA_THRESHOLD = 3.666
 MIN_CREDIT_HOURS_PER_SEMESTER = 12
-NORMAL_MAX_CREDIT_HOURS = 18
-HONOR_MAX_CREDIT_HOURS = 21       # If GPA >= 3.0
-PROBATION_MAX_CREDIT_HOURS = 14     # If GPA < 2.0
+NORMAL_MAX_CREDIT_HOURS = 19        # Article 12: up to 19 credits for normal standing
+HONOR_MAX_CREDIT_HOURS = 21         # Article 12: up to 21 credits if GPA >= 3.0
+PROBATION_MAX_CREDIT_HOURS = 12     # Article 12: max 12 credits if GPA < 2.0
 TOTAL_GRADUATION_CREDITS = 140

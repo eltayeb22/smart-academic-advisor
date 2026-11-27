@@ -1,26 +1,10 @@
-# Google GenAI SDK (Official Modern SDK)
+# Slim Production Dependencies for Vercel Serverless (api/index.py)
 google-genai>=1.0.0
-
-# Backend API (FastAPI for Vercel Serverless)
 fastapi>=0.115.0
 uvicorn[standard]>=0.30.0
 python-multipart>=0.0.9
-
-# Frontend & UI (Streamlit backup)
-streamlit>=1.35.0
-pandas>=2.0.0
-
-# Data Validation & Modeling
 pydantic>=2.0.0
-
-# Environment Management
 python-dotenv>=1.0.0
-
-# PDF & Document Processing
 pypdf>=4.0.0
-
-# Vector Database & RAG
-chromadb>=0.5.0
-
-# HTTP Client & Testing
 httpx>=0.27.0
+sqlalchemy>=2.0.0

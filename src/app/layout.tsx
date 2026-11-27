@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { LanguageProvider } from "@/context/LanguageContext";
+import { StudentProvider } from "@/context/StudentContext";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
-  title: "Smart Academic Advisor | المرشد الأكاديمي الذكي",
+  title: "المرشد الأكاديمي الذكي — Smart Academic Advisor",
   description:
-    "AI-powered Academic Advisor with Google Gemini, College Bylaws RAG, Deterministic GPA Simulation, and Prerequisite Graph Validation.",
+    "منصة إرشاد أكاديمي مبنية على لائحة الساعات المعتمدة الرسمية، تجمع بين الحسابات الدقيقة للمعدل التراكمي وشجرة المتطلبات السابقة والذكاء الاصطناعي.",
 };
 
 export default function RootLayout({
@@ -18,12 +22,18 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#070d19] text-slate-100 font-sans antialiased selection:bg-sky-500/30 selection:text-sky-200">
-        {children}
+      <body className="flex min-h-screen flex-col bg-white text-[#111111] font-sans antialiased selection:bg-[#111111] selection:text-white">
+        <LanguageProvider>
+          <StudentProvider>
+            <SiteHeader />
+            <div className="flex-1">{children}</div>
+            <SiteFooter />
+          </StudentProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

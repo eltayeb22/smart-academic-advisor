@@ -6,6 +6,7 @@ from pathlib import Path
 from config import (
     GRADE_POINTS,
     PROBATION_GPA_THRESHOLD,
+    HONORS_GPA_THRESHOLD,
     MIN_CREDIT_HOURS_PER_SEMESTER,
     NORMAL_MAX_CREDIT_HOURS,
     HONOR_MAX_CREDIT_HOURS,
@@ -157,15 +158,16 @@ def get_eligible_courses(target_semester_only: bool = True) -> Dict[str, Any]:
     student = _get_active_student()
     catalog = _get_active_catalog()
 
-    passed_codes = set(student.get_passed_course_codes())
-    failed_codes = set(student.get_failed_course_codes())
-    registered_codes = {r.course_code for r in student.registered_courses}
+    passed_codes = {c.strip().upper() for c in student.get_passed_course_codes()}
+    failed_codes_raw = student.get_failed_course_codes()
+    failed_codes = {c.strip().upper() for c in failed_codes_raw}
+    registered_codes = {r.course_code.strip().upper() for r in student.registered_courses}
 
     urgent_retakes = []
-    for f_code in failed_codes:
+    for f_code in failed_codes_raw:
         course = catalog.get_course(f_code)
         urgent_retakes.append({
-            "course_code": f_code,
+            "course_code": course.code if course else f_code,
             "course_name": course.name if course else f_code,
             "credit_hours": course.credit_hours if course else 3,
             "reason": "مقرر رسب فيه الطالب سابقاً ويجب إعادته فوراً لفتح المتطلبات ورفع المعدل"
@@ -175,13 +177,14 @@ def get_eligible_courses(target_semester_only: bool = True) -> Dict[str, Any]:
     blocked_courses = []
 
     for course in catalog.courses:
-        if course.code in passed_codes:
+        code_upper = course.code.strip().upper()
+        if code_upper in passed_codes:
             continue
 
-        if course.code in registered_codes:
+        if code_upper in registered_codes:
             continue
 
-        if course.code in failed_codes:
+        if code_upper in failed_codes:
             eligible_courses.append({
                 "code": course.code,
                 "name": course.name,
@@ -194,7 +197,7 @@ def get_eligible_courses(target_semester_only: bool = True) -> Dict[str, Any]:
             })
             continue
 
-        missing_prereqs = [p for p in course.prerequisites if p not in passed_codes]
+        missing_prereqs = [p for p in course.prerequisites if p.strip().upper() not in passed_codes]
 
         if not missing_prereqs:
             eligible_courses.append({
@@ -219,19 +222,30 @@ def get_eligible_courses(target_semester_only: bool = True) -> Dict[str, Any]:
     if target_semester_only:
         target_level = student.academic_level
 
+        # Exclude urgent retakes from new recommendations to avoid double-counting credits
+        non_retake_eligible = [
+            c for c in eligible_courses
+            if c["code"].strip().upper() not in failed_codes
+        ]
+
         # Filter: Core mandatory courses of current/lower level first (up to 5)
         core_recs = [
-            c for c in eligible_courses
+            c for c in non_retake_eligible
             if "إجباري" in c.get("category", "") and c.get("level", 1) <= target_level
         ][:5]
 
         # Top 2 elective choices
         elec_recs = [
-            c for c in eligible_courses
+            c for c in non_retake_eligible
             if "اختياري" in c.get("category", "")
         ][:2]
 
         top_schedule = core_recs + elec_recs
+        remaining_slots = max(0, 5 - len(urgent_retakes))
+        total_rec_credits = (
+            sum(u["credit_hours"] for u in urgent_retakes)
+            + sum(c["credit_hours"] for c in top_schedule[:remaining_slots])
+        )
 
         return {
             "student_name": student.student_name,
@@ -242,9 +256,9 @@ def get_eligible_courses(target_semester_only: bool = True) -> Dict[str, Any]:
                 {"code": c["code"], "name": c["name"], "credits": c["credit_hours"], "type": c["category"]}
                 for c in top_schedule
             ],
-            "total_recommended_credits": sum(u["credit_hours"] for u in urgent_retakes) + sum(c["credit_hours"] for c in top_schedule[:4]),
+            "total_recommended_credits": total_rec_credits,
             "blocked_courses": blocked_courses[:3],
-            "filter_note": "تمت فلترة المواد مسبقاً في بايثون لاقتراح أفضل 5-6 مواد للفصل القادم دون تضخيم السياق."
+            "filter_note": "تمت فلترة المواد مسبقاً في بايثون لاقتراح أفضل 5-6 مواد للفصل القادم دون تكرار المقررات المعادة."
         }
 
     return {
@@ -295,17 +309,17 @@ def analyze_academic_standing() -> Dict[str, Any]:
         max_credits = NORMAL_MAX_CREDIT_HOURS
         min_credits = MIN_CREDIT_HOURS_PER_SEMESTER
         standing_desc = "حالة أكاديمية جيدة (Good Standing)"
-        guidance = "العبء الدراسي المعتاد هو من 12 إلى 18 ساعة معتمدة."
+        guidance = f"العبء الدراسي المعتاد هو من {MIN_CREDIT_HOURS_PER_SEMESTER} إلى {NORMAL_MAX_CREDIT_HOURS} ساعة معتمدة."
 
-    # Honors eligibility: GPA >= 3.50 (or new student with no grades yet) and NO F grades
+    # Honors eligibility (Article 22): GPA >= 3.666 and NO F grades throughout academic history
     if not has_any_courses:
         honors_eligible = True
-        honors_reason = "لم يتم إدخال درجات بعد؛ حافظ على معدل 3.666 فأكثر دون رسوب للتأهل لمرتبة الشرف"
+        honors_reason = f"لم يتم إدخال درجات بعد؛ حافظ على معدل {HONORS_GPA_THRESHOLD} فأكثر دون رسوب للتأهل لمرتبة الشرف"
     else:
-        honors_eligible = (gpa >= 3.50) and (not has_f_grades)
+        honors_eligible = (gpa >= HONORS_GPA_THRESHOLD) and (not has_f_grades)
         honors_reason = "مؤهل لمرتبة الشرف" if honors_eligible else (
             "غير مؤهل لمرتبة الشرف بسبب وجود رسوب سابق (درجة F)" if has_f_grades
-            else "المعدل الحالي أقل من 3.50 المشترط لمرتبة الشرف"
+            else f"المعدل الحالي أقل من {HONORS_GPA_THRESHOLD} المشترط لمرتبة الشرف وفق المادة 22"
         )
 
     remaining_credits = max(0, TOTAL_GRADUATION_CREDITS - completed_credits)

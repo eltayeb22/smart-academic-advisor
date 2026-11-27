@@ -3,8 +3,9 @@
 .env.*
 !.env.example
 
-# Personal student academic record (kept local for privacy)
+# Personal student academic record & local SQLite database (kept local for privacy)
 data/student_record.json
+data/advisor.db
 
 # Python caches
 __pycache__/

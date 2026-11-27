@@ -1,0 +1,5 @@
+# Full Dependencies including Streamlit Backup UI and Local ChromaDB
+-r requirements.txt
+streamlit>=1.35.0
+pandas>=2.0.0
+chromadb>=0.5.0

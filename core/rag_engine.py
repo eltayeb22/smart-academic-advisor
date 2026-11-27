@@ -24,22 +24,22 @@ class BylawsRAGEngine:
         full_text = extract_text_from_pdf(self.bylaws_path)
         self.chunks = split_text_into_chunks(full_text, chunk_size=500, overlap=80)
 
-        # Attempt to initialize ChromaDB if installed
-        try:
-            import chromadb
-            client = chromadb.PersistentClient(path=str(CHROMA_PERSIST_DIR))
-            self.chroma_collection = client.get_or_create_collection(name="college_bylaws")
-            
-            # Populate collection if empty
-            if self.chroma_collection.count() == 0 and self.chunks:
-                self.chroma_collection.add(
-                    documents=[c["text"] for c in self.chunks],
-                    ids=[f"chunk_{c['id']}" for c in self.chunks],
-                    metadatas=[{"source": str(self.bylaws_path.name)} for _ in self.chunks]
-                )
-        except Exception as e:
-            # Fall back to internal ranker
-            self.chroma_collection = None
+        # Skip ChromaDB disk persistence on Vercel/serverless (read-only FS & cold-start overhead)
+        enable_chroma = os.getenv("ENABLE_CHROMADB", "0") == "1" and not os.getenv("VERCEL")
+        if enable_chroma:
+            try:
+                import chromadb
+                client = chromadb.PersistentClient(path=str(CHROMA_PERSIST_DIR))
+                self.chroma_collection = client.get_or_create_collection(name="college_bylaws")
+
+                if self.chroma_collection.count() == 0 and self.chunks:
+                    self.chroma_collection.add(
+                        documents=[c["text"] for c in self.chunks],
+                        ids=[f"chunk_{c['id']}" for c in self.chunks],
+                        metadatas=[{"source": str(self.bylaws_path.name)} for _ in self.chunks]
+                    )
+            except Exception:
+                self.chroma_collection = None
 
     def search_bylaws(self, query: str, top_k: int = 3) -> str:
         """

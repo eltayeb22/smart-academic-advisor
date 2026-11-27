@@ -2,6 +2,7 @@ import io
 from pathlib import Path
 from typing import List, Dict, Union
 
+
 def extract_text_from_pdf(pdf_source: Union[str, Path, bytes, io.BytesIO]) -> str:
     """
     Extracts full text from a PDF file path, bytes, or BytesIO buffer using pypdf.
@@ -37,32 +38,74 @@ def extract_text_from_pdf(pdf_source: Union[str, Path, bytes, io.BytesIO]) -> st
         except Exception as e:
             return f"Error extracting text: {e}"
 
-def split_text_into_chunks(text: str, chunk_size: int = 600, overlap: int = 100) -> List[Dict[str, Union[str, int]]]:
+
+def _tail_overlap(text: str, overlap: int) -> str:
+    """Returns up to `overlap` trailing characters snapped cleanly to a whitespace boundary."""
+    if overlap <= 0 or not text:
+        return ""
+    if len(text) <= overlap:
+        return text
+    snippet = text[-overlap:]
+    space_idx = snippet.find(" ")
+    return snippet[space_idx + 1 :].strip() if space_idx != -1 else snippet.strip()
+
+
+def split_text_into_chunks(
+    text: str,
+    chunk_size: int = 600,
+    overlap: int = 100,
+) -> List[Dict[str, Union[str, int]]]:
     """
-    Splits text into sliding window chunks for RAG embedding.
+    Splits text into sliding-window chunks with real character overlap
+    and splits oversized paragraphs so no chunk exceeds chunk_size.
     """
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
-    chunks = []
+    if not text or not text.strip():
+        return []
+
+    effective_overlap = max(0, min(overlap, chunk_size // 2))
+    step = max(1, chunk_size - effective_overlap)
+
+    raw_paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
+    # Pre-split any oversized single paragraph using a sliding window
+    segments: List[str] = []
+    for para in raw_paragraphs:
+        if len(para) <= chunk_size:
+            segments.append(para)
+        else:
+            start = 0
+            while start < len(para):
+                end = min(len(para), start + chunk_size)
+                if end < len(para):
+                    # Try to snap end backward to a whitespace boundary
+                    ws = para.rfind(" ", start + step // 2, end)
+                    if ws != -1:
+                        end = ws
+                piece = para[start:end].strip()
+                if piece:
+                    segments.append(piece)
+                if end >= len(para):
+                    break
+                start = max(start + 1, end - effective_overlap)
+
+    chunks: List[Dict[str, Union[str, int]]] = []
     current_chunk = ""
     chunk_id = 1
 
-    for para in paragraphs:
-        if len(current_chunk) + len(para) + 2 <= chunk_size:
-            current_chunk = f"{current_chunk}\n\n{para}".strip()
+    for seg in segments:
+        candidate = f"{current_chunk}\n\n{seg}".strip() if current_chunk else seg
+        if len(candidate) <= chunk_size:
+            current_chunk = candidate
         else:
             if current_chunk:
-                chunks.append({
-                    "id": chunk_id,
-                    "text": current_chunk
-                })
+                chunks.append({"id": chunk_id, "text": current_chunk})
                 chunk_id += 1
-            # Start new chunk with possible overlap if long
-            current_chunk = para
+            carry = _tail_overlap(current_chunk, effective_overlap)
+            if carry and len(carry) + len(seg) + 2 <= chunk_size:
+                current_chunk = f"{carry}\n\n{seg}".strip()
+            else:
+                current_chunk = seg
 
     if current_chunk:
-        chunks.append({
-            "id": chunk_id,
-            "text": current_chunk
-        })
+        chunks.append({"id": chunk_id, "text": current_chunk})
 
     return chunks

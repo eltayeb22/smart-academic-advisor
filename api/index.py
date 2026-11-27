@@ -1,23 +1,38 @@
+from collections import defaultdict, deque
+from datetime import datetime, timezone
 import os
 import sys
+import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional
 
 # Ensure project root is on sys.path for both local uvicorn and Vercel serverless runtimes
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+# Use pure-Python SQLAlchemy runtime by default so Windows Application Control policies
+# never block Cython .pyd extensions when running locally.
+os.environ.setdefault("DISABLE_SQLALCHEMY_CEXT_RUNTIME", "1")
+
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
+from api.auth import (
+    build_domain_student_record,
+    get_optional_current_user,
+    router as auth_router,
+)
 from config import (
     BYLAWS_FILE_PATH,
     COURSE_CATALOG_PATH,
     DEFAULT_MODEL,
     GEMINI_API_KEY,
     GRADE_POINTS,
+    TOTAL_GRADUATION_CREDITS,
 )
 from core.advisor_agent import AcademicAdvisorAgent
 from core.tools import (
@@ -25,8 +40,11 @@ from core.tools import (
     calculate_projected_gpa,
     student_record_context,
 )
+from db.database import get_db, init_db
+from db.models import ChatMessage as ChatMessageModel, ChatSession, User
 from utils.transcript_importer import (
     build_student_record_from_extracted,
+    parse_pasted_portal_text,
     parse_transcript_with_gemini,
 )
 from utils.transcript_parser import (
@@ -43,8 +61,48 @@ def _get_server_gemini_key() -> str:
     return (os.getenv("GEMINI_API_KEY") or GEMINI_API_KEY or "").strip()
 
 
+def _resolve_gemini_key(request: Request) -> str:
+    """Reads optional BYOK header X-Gemini-Api-Key first, falling back to server GEMINI_API_KEY."""
+    header_key = (request.headers.get("x-gemini-api-key") or "").strip()
+    if header_key:
+        return header_key
+    return _get_server_gemini_key()
+
+
 def _load_catalog() -> CourseCatalog:
     return load_course_catalog(COURSE_CATALOG_PATH)
+
+
+# Lightweight sliding-window IP rate limiter for AI endpoints
+_AI_RATE_WINDOW_SEC = 60.0
+_rate_buckets: Dict[str, Deque[float]] = defaultdict(deque)
+
+
+def _get_rate_limit() -> int:
+    try:
+        return max(1, int(os.getenv("AI_RATE_LIMIT_PER_MINUTE", "20")))
+    except ValueError:
+        return 20
+
+
+def _enforce_rate_limit(request: Request) -> None:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    client_ip = (
+        forwarded.split(",")[0].strip()
+        if forwarded
+        else (request.client.host if request.client else "unknown")
+    )
+    now = time.monotonic()
+    limit = _get_rate_limit()
+    bucket = _rate_buckets[client_ip]
+    while bucket and now - bucket[0] > _AI_RATE_WINDOW_SEC:
+        bucket.popleft()
+    if len(bucket) >= limit:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Rate limit exceeded ({limit} AI requests per minute). Please try again shortly.",
+        )
+    bucket.append(now)
 
 
 # ----------------- FastAPI Application & CORS -----------------
@@ -71,6 +129,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Initialize database schema and mount authentication / persistence routes
+init_db()
+app.include_router(auth_router)
+
 
 # ----------------- Pydantic Request / Response Schemas -----------------
 class HealthResponse(BaseModel):
@@ -79,6 +141,7 @@ class HealthResponse(BaseModel):
     bylaws_loaded: bool
     gemini_configured: bool
     default_chat_model: str
+    total_graduation_credits: int = TOTAL_GRADUATION_CREDITS
 
 
 class PrerequisiteDetail(BaseModel):
@@ -110,6 +173,8 @@ class StudentRecordPayload(BaseModel):
     student_name: str = "Student"
     major: str = "Data Sciences & Analytics"
     academic_level: int = Field(default=1, ge=1, le=5)
+    academic_year: Optional[str] = "2026/2027"
+    preferred_language: Optional[str] = "ar"
     current_gpa: float = Field(default=0.0, ge=0.0, le=4.0)
     total_completed_credits: int = Field(default=0, ge=0)
     total_quality_points: float = Field(default=0.0, ge=0.0)
@@ -118,7 +183,8 @@ class StudentRecordPayload(BaseModel):
     registered_courses: List[RegisteredCourseRecord] = Field(default_factory=list)
 
     def to_student_record(self) -> StudentRecord:
-        record = StudentRecord(**self.model_dump())
+        data = self.model_dump(exclude={"academic_year", "preferred_language"})
+        record = StudentRecord(**data)
         if record.completed_courses:
             record.recalculate_academic_metrics()
         return record
@@ -158,11 +224,22 @@ class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, description="Student question for the AI Academic Advisor.")
     student_record: Optional[StudentRecordPayload] = None
     history: List[ChatMessage] = Field(default_factory=list)
+    session_id: Optional[str] = None
 
 
 class ChatResponse(BaseModel):
     response: str
     model_used: str
+    session_id: Optional[str] = None
+
+
+class PortalPasteRequest(BaseModel):
+    raw_text: str = Field(..., min_length=1, description="Raw text copied from university SIS portal table.")
+
+
+class PortalPasteResponse(BaseModel):
+    completed_courses: List[CourseRecord]
+    registered_courses: List[RegisteredCourseRecord]
 
 
 # ----------------- Endpoints -----------------
@@ -176,6 +253,7 @@ def health_check() -> HealthResponse:
         bylaws_loaded=BYLAWS_FILE_PATH.exists(),
         gemini_configured=bool(_get_server_gemini_key()),
         default_chat_model=DEFAULT_MODEL,
+        total_graduation_credits=TOTAL_GRADUATION_CREDITS,
     )
 
 
@@ -310,17 +388,31 @@ EXT_TO_MIME = {
 MAX_TRANSCRIPT_BYTES = 10 * 1024 * 1024  # 10 MB
 
 
+@app.post("/api/parse-portal-text", response_model=PortalPasteResponse, tags=["Transcript"])
+def parse_portal_text(payload: PortalPasteRequest) -> PortalPasteResponse:
+    """Parses raw text copied from a university SIS portal table into structured courses."""
+    catalog = _load_catalog()
+    completed, registered = parse_pasted_portal_text(payload.raw_text, catalog=catalog)
+    return PortalPasteResponse(
+        completed_courses=completed,
+        registered_courses=registered,
+    )
+
+
 @app.post("/api/parse-transcript", response_model=StudentRecord, tags=["Transcript"])
-async def parse_transcript(file: UploadFile = File(...)) -> StudentRecord:
+async def parse_transcript(request: Request, file: UploadFile = File(...)) -> StudentRecord:
     """
     Accepts an uploaded transcript image or PDF, parses it via gemini-3.8-flash
-    (with automatic Retry & Fallback), and returns a validated StudentRecord JSON.
+    (with fast serverless failover), and returns a validated StudentRecord JSON.
+    Supports BYOK via X-Gemini-Api-Key header with fallback to server GEMINI_API_KEY.
     """
-    server_api_key = _get_server_gemini_key()
-    if not server_api_key:
+    _enforce_rate_limit(request)
+
+    api_key = _resolve_gemini_key(request)
+    if not api_key:
         raise HTTPException(
             status_code=503,
-            detail="Server GEMINI_API_KEY is not configured in environment variables.",
+            detail="No Gemini API key configured. Provide X-Gemini-Api-Key header or set server GEMINI_API_KEY.",
         )
 
     ext = Path(file.filename or "").suffix.lower()
@@ -344,10 +436,10 @@ async def parse_transcript(file: UploadFile = File(...)) -> StudentRecord:
         extracted = parse_transcript_with_gemini(
             file_bytes=file_bytes,
             mime_type=mime_type,
-            api_key=server_api_key,
+            api_key=api_key,
             model_name="gemini-3.8-flash",
             catalog=catalog,
-            max_retries=3,
+            max_retries=1,
         )
         return build_student_record_from_extracted(extracted)
     except Exception as exc:
@@ -358,35 +450,100 @@ async def parse_transcript(file: UploadFile = File(...)) -> StudentRecord:
 
 
 @app.post("/api/chat", response_model=ChatResponse, tags=["AI Advisor"])
-def advisor_chat(payload: ChatRequest) -> ChatResponse:
+def advisor_chat(
+    request: Request,
+    payload: ChatRequest,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+) -> ChatResponse:
     """
     Forwards the student's question and current record to AcademicAdvisorAgent
-    using server-side GEMINI_API_KEY, college bylaws RAG, and deterministic tools.
+    using X-Gemini-Api-Key (BYOK) or server-side GEMINI_API_KEY, college bylaws RAG,
+    and deterministic tools. Persists chat turns to DB when authenticated.
     """
-    server_api_key = _get_server_gemini_key()
-    if not server_api_key:
+    _enforce_rate_limit(request)
+    api_key = _resolve_gemini_key(request)
+    if not api_key:
         raise HTTPException(
             status_code=503,
-            detail="Server GEMINI_API_KEY is not configured in environment variables.",
+            detail="No Gemini API key configured. Provide X-Gemini-Api-Key header or set server GEMINI_API_KEY.",
         )
 
     record = payload.student_record.to_student_record() if payload.student_record else None
+    if record is None and current_user is not None:
+        record = build_domain_student_record(current_user, db)
+
+    chat_session: Optional[ChatSession] = None
+    if current_user is not None and payload.session_id:
+        chat_session = db.scalar(
+            select(ChatSession).where(
+                ChatSession.id == payload.session_id,
+                ChatSession.user_id == current_user.id,
+            )
+        )
+
     history_dicts = [m.model_dump() for m in payload.history]
+    if not history_dicts and chat_session is not None:
+        existing_msgs = db.scalars(
+            select(ChatMessageModel)
+            .where(ChatMessageModel.session_id == chat_session.id)
+            .order_by(ChatMessageModel.id.asc())
+        ).all()
+        history_dicts = [{"role": m.role, "content": m.content} for m in existing_msgs]
 
     try:
         agent = AcademicAdvisorAgent(
-            api_key=server_api_key,
+            api_key=api_key,
             model_name=DEFAULT_MODEL,
             student_record=record,
             initial_history=history_dicts,
         )
         result = agent.send_message(payload.message)
-        return ChatResponse(
-            response=result.get("response", ""),
-            model_used=result.get("model_used", DEFAULT_MODEL),
-        )
+        reply_text = result.get("response", "")
+        model_used = result.get("model_used", DEFAULT_MODEL)
     except Exception as exc:
         raise HTTPException(
             status_code=502,
             detail=f"Advisor agent error: {exc}",
         ) from exc
+
+    saved_session_id: Optional[str] = None
+    if current_user is not None:
+        derived_title = payload.message.strip().replace("\n", " ")[:60] or "New Chat"
+        if chat_session is None:
+            chat_session = ChatSession(user_id=current_user.id, title=derived_title)
+            db.add(chat_session)
+            db.flush()
+        elif chat_session.title in ("New Chat", "", "محادثة جديدة"):
+            chat_session.title = derived_title
+
+        now = datetime.now(timezone.utc)
+        db.add(
+            ChatMessageModel(
+                session_id=chat_session.id,
+                user_id=current_user.id,
+                role="user",
+                content=payload.message,
+                model_used=None,
+                created_at=now,
+            )
+        )
+        db.add(
+            ChatMessageModel(
+                session_id=chat_session.id,
+                user_id=current_user.id,
+                role="assistant",
+                content=reply_text,
+                model_used=model_used,
+                created_at=now,
+            )
+        )
+        chat_session.updated_at = now
+        db.commit()
+        saved_session_id = chat_session.id
+
+    return ChatResponse(
+        response=reply_text,
+        model_used=model_used,
+        session_id=saved_session_id,
+    )

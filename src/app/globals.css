@@ -3,18 +3,33 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    background-color: #ffffff;
+    color: #111111;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #111111;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b1220;
+    background: #f7f7f5;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
-    border-radius: 9999px;
+    background: #d4d4d0;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: #a3a39e;
   }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

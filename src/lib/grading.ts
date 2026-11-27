@@ -112,8 +112,18 @@ export function recalculateStudentRecord(record: StudentRecord): StudentRecord {
       currentGpa < 2.0 ? "إنذار أكاديمي (Probation)" : "حالة أكاديمية جيدة (Good Standing)";
   }
 
+  // Auto-derive academic level from completed credits (140 credits / 4 levels = 35 credits per level)
+  let academicLevel = record.academic_level || 1;
+  if (completed_courses.length > 0) {
+    if (totalCompletedCredits >= 105) academicLevel = 4;
+    else if (totalCompletedCredits >= 70) academicLevel = 3;
+    else if (totalCompletedCredits >= 35) academicLevel = 2;
+    else academicLevel = 1;
+  }
+
   return {
     ...record,
+    academic_level: academicLevel,
     completed_courses,
     total_completed_credits: totalCompletedCredits,
     total_quality_points: Number(totalQualityPoints.toFixed(4)),

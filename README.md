@@ -74,7 +74,8 @@ flowchart TD
 smart-academic-advisor/
 ├── ADVISOR_PLAN.md                   # Architectural design & implementation roadmap
 ├── README.md                         # Project overview & setup guide
-├── requirements.txt                  # Python dependencies
+├── requirements.txt                  # Slim Python dependencies for Vercel Serverless API
+├── requirements-streamlit.txt        # Full Python dependencies including Streamlit & ChromaDB
 ├── .env.example                      # Environment variable template
 ├── .gitignore                        # Excludes secrets (.env) & personal student records
 ├── config.py                         # Grading scale, bylaw rules, paths, and model config
@@ -99,7 +100,6 @@ smart-academic-advisor/
 ├── data/
 │   ├── college_bylaws.txt            # Extracted credit-hour academic regulations
 │   ├── course_catalog.json           # Full curriculum catalog & prerequisite tree
-│   ├── courses.json                  # Structured course definitions
 │   └── student_record.example.json   # Clean empty starter transcript template
 └── utils/
     ├── __init__.py
@@ -199,8 +199,9 @@ Designed for Vercel Serverless deployment and Next.js frontend integration (`GEM
 | `GET` | `/api/health` | Verifies API health, loaded course count, bylaws status, and server Gemini key configuration |
 | `GET` | `/api/courses` | Returns curriculum courses with resolved prerequisite course names (supports `level`, `category`, `search` filters) |
 | `POST` | `/api/simulate-gpa` | Computes projected semester/cumulative GPA and academic standing from student record and expected grades |
-| `POST` | `/api/parse-transcript` | Parses uploaded transcript PDF/images via `gemini-3.8-flash` (with Retry + Fallback) into `StudentRecord` JSON |
-| `POST` | `/api/chat` | Stateless AI advisor chat powered by `AcademicAdvisorAgent`, college bylaws RAG, and deterministic tools |
+| `POST` | `/api/parse-portal-text` | Parses raw text copied from university SIS portal tables into structured courses |
+| `POST` | `/api/parse-transcript` | Parses uploaded transcript PDF/images via `gemini-3.8-flash` (with fast failover & IP rate limit) into `StudentRecord` JSON |
+| `POST` | `/api/chat` | Stateless AI advisor chat powered by `AcademicAdvisorAgent`, college bylaws RAG, deterministic tools & IP rate limit |
 
 ---
 

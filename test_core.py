@@ -23,8 +23,10 @@ from core.tools import (
     analyze_academic_standing,
     calculate_projected_gpa,
     get_eligible_courses,
+    student_record_context,
 )
 from core.rag_engine import search_college_bylaws
+from utils.pdf_loader import split_text_into_chunks
 
 
 def test_system():
@@ -44,10 +46,10 @@ def test_system():
     print(f"Standing: {standing['academic_standing']}")
     print(f"Max Credits: {standing['allowed_max_credits']}")
     print(f"Honors Note: {standing['honors_note']}")
-    assert standing["allowed_max_credits"] in (14, 18, 21)
+    assert standing["allowed_max_credits"] in (12, 19, 21)
     if len(student.completed_courses) == 0:
         assert standing["is_under_probation"] is False
-        assert standing["allowed_max_credits"] == 18
+        assert standing["allowed_max_credits"] == 19
 
     print("\n--- 3. Testing Eligible Courses (Prerequisites check) ---")
     eligibility = get_eligible_courses()
@@ -115,6 +117,51 @@ def test_system():
     assert len(p_comp) == 2 and p_comp[0].grade == "B+" and p_comp[1].grade == "F"
     assert len(p_reg) == 1 and p_reg[0].course_code == "02-24-00203"
     print("CSV/JSON round-trip, repetition math, and portal paste parser: OK")
+
+    print("\n--- 7. Testing Bylaws Thresholds, Deduplication, Case-Insensitivity & Chunk Overlap ---")
+    # 7a. Honors threshold is 3.666 (3.55 must NOT be honors-eligible) & probation cap is 12
+    rec_355 = StudentRecord(
+        student_id="T1", student_name="T1", major="DS",
+        current_gpa=3.55, total_completed_credits=12, total_quality_points=42.6,
+        completed_courses=[
+            CourseRecord(course_code="02-24-00101", course_title="LA", credit_hours=3, grade="A-", semester="F1"),
+        ],
+    )
+    with student_record_context(rec_355):
+        st_355 = analyze_academic_standing()
+        assert st_355["honors_degree_eligible"] is False
+        assert st_355["allowed_max_credits"] == 21
+
+    rec_prob = StudentRecord(
+        student_id="T2", student_name="T2", major="DS",
+        current_gpa=1.5, total_completed_credits=3, total_quality_points=9.0,
+        completed_courses=[
+            CourseRecord(course_code="02-24-00101", course_title="LA", credit_hours=3, grade="B", semester="F1"),
+            CourseRecord(course_code="02-24-00107", course_title="DS", credit_hours=3, grade="F", semester="F1"),
+            CourseRecord(course_code="pom100", course_title="Mgmt", credit_hours=2, grade="A", semester="F1"),
+        ],
+    )
+    with student_record_context(rec_prob):
+        st_prob = analyze_academic_standing()
+        assert st_prob["is_under_probation"] is True
+        assert st_prob["allowed_max_credits"] == 12
+
+        # 7b. Retake deduplication & case-insensitive matching ('pom100' excluded from eligible)
+        el = get_eligible_courses(target_semester_only=True)
+        urgent_codes = {u["course_code"].upper() for u in el["urgent_retakes"]}
+        rec_codes = {r["code"].upper() for r in el["recommended_schedule"]}
+        assert urgent_codes.isdisjoint(rec_codes), f"Retake duplicated: {urgent_codes & rec_codes}"
+        assert "POM100" not in rec_codes
+
+    # 7c. Oversized paragraph splitting & real overlap in split_text_into_chunks
+    long_text = " ".join([f"word{i}" for i in range(250)])
+    chunks = split_text_into_chunks(long_text, chunk_size=200, overlap=50)
+    assert len(chunks) > 1
+    assert all(len(c["text"]) <= 200 for c in chunks)
+    # Check overlap: last word of chunk 0 appears in chunk 1
+    last_word_c0 = chunks[0]["text"].split()[-1]
+    assert last_word_c0 in chunks[1]["text"], "Expected overlap between consecutive chunks"
+    print("Bylaws thresholds (3.666/12/19), retake deduplication, case-insensitivity, chunk overlap: OK")
 
     print("\nALL CORE LOGIC TESTS PASSED SUCCESSFULLY!")
 

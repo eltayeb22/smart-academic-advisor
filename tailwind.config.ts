@@ -10,6 +10,14 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["Cairo", "system-ui", "sans-serif"],
+        mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular", "monospace"],
+      },
+      colors: {
+        paper: "#F7F7F5",
+        ink: "#111111",
+        muted: "#5C5C59",
+        rule: "#E5E5E0",
+        cobalt: "#1D4ED8",
       },
     },
   },
