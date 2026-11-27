@@ -281,13 +281,22 @@ def parse_pasted_portal_text(
     return completed, registered
 
 
+def _safe_credit_hours(val: Any, default: int = 3) -> int:
+    if val is None or val == "":
+        return default
+    try:
+        return int(float(val))
+    except (ValueError, TypeError):
+        return default
+
+
 def parse_transcript_with_gemini(
     file_bytes: bytes,
     mime_type: str,
     api_key: str,
-    model_name: Optional[str] = "gemini-3.8-flash",
+    model_name: Optional[str] = "gemini-3.5-flash-lite",
     catalog: Optional[CourseCatalog] = None,
-    max_retries: int = 3,
+    max_retries: int = 2,
 ) -> Dict[str, Any]:
     """
     Uses Google Gemini multimodal structured output to extract student metadata,
@@ -334,7 +343,7 @@ Rules:
 """
 
     candidate_models = []
-    for m in [model_name or "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash"]:
+    for m in [model_name or "gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"]:
         if m and m not in candidate_models:
             candidate_models.append(m)
 
@@ -382,15 +391,19 @@ Rules:
         cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.DOTALL).strip()
 
     parsed = json.loads(cleaned)
+    if not isinstance(parsed, dict):
+        parsed = {}
 
     completed_records: List[CourseRecord] = []
-    for item in parsed.get("completed_courses", []):
-        code = str(item.get("course_code", "")).strip()
+    for item in parsed.get("completed_courses") or []:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get("course_code") or "").strip()
         if not code:
             continue
         cat_match = catalog.get_course(code) if catalog else None
-        hrs = int(item.get("credit_hours", cat_match.credit_hours if cat_match else 3))
-        grade = normalize_grade(item.get("grade", "F"))
+        hrs = _safe_credit_hours(item.get("credit_hours"), cat_match.credit_hours if cat_match else 3)
+        grade = normalize_grade(item.get("grade") or "F")
         if grade == "N/A":
             grade = "F"
         rec = CourseRecord(
@@ -398,25 +411,27 @@ Rules:
             course_title=str(item.get("course_title") or (cat_match.name if cat_match else code)).strip(),
             credit_hours=hrs,
             grade=grade,
-            semester=str(item.get("semester", "Unknown")).strip(),
+            semester=str(item.get("semester") or "Unknown").strip(),
         )
         rec.points = rec.calculate_points()
         rec.passed = rec.check_passed()
         completed_records.append(rec)
 
     registered_records: List[RegisteredCourseRecord] = []
-    for item in parsed.get("registered_courses", []):
-        code = str(item.get("course_code", "")).strip()
+    for item in parsed.get("registered_courses") or []:
+        if not isinstance(item, dict):
+            continue
+        code = str(item.get("course_code") or "").strip()
         if not code:
             continue
         cat_match = catalog.get_course(code) if catalog else None
-        hrs = int(item.get("credit_hours", cat_match.credit_hours if cat_match else 3))
+        hrs = _safe_credit_hours(item.get("credit_hours"), cat_match.credit_hours if cat_match else 3)
         registered_records.append(
             RegisteredCourseRecord(
                 course_code=code,
                 course_title=str(item.get("course_title") or (cat_match.name if cat_match else code)).strip(),
                 credit_hours=hrs,
-                semester=str(item.get("semester", "Current")).strip(),
+                semester=str(item.get("semester") or "Current").strip(),
                 status="Registered",
             )
         )

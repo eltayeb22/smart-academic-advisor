@@ -432,12 +432,15 @@ async def parse_transcript(request: Request, file: UploadFile = File(...)) -> St
         raise HTTPException(status_code=413, detail="Uploaded file exceeds the 10 MB limit.")
 
     try:
+        from starlette.concurrency import run_in_threadpool
+
         catalog = _load_catalog()
-        extracted = parse_transcript_with_gemini(
+        extracted = await run_in_threadpool(
+            parse_transcript_with_gemini,
             file_bytes=file_bytes,
             mime_type=mime_type,
             api_key=api_key,
-            model_name="gemini-3.8-flash",
+            model_name=DEFAULT_MODEL,
             catalog=catalog,
             max_retries=1,
         )
