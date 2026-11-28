@@ -17,6 +17,7 @@ import {
   fetchUserRecord,
   saveUserRecord,
 } from "@/lib/api";
+import { useLanguage } from "@/context/LanguageContext";
 import { createEmptyStudentRecord, recalculateStudentRecord } from "@/lib/grading";
 import type { AuthUser, CourseItem, HealthResponse, StudentRecord } from "@/lib/types";
 
@@ -60,6 +61,7 @@ function normalizeStudentRecord(raw: Partial<StudentRecord>): StudentRecord {
 }
 
 export function StudentProvider({ children }: { children: React.ReactNode }) {
+  const { lang } = useLanguage();
   const [student, setStudentState] = useState<StudentRecord>(() =>
     normalizeStudentRecord(createEmptyStudentRecord())
   );
@@ -92,13 +94,49 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (serverRecord) {
-        const normalized = normalizeStudentRecord({
-          ...serverRecord,
-          student_name: serverRecord.student_name || me.user.full_name || "طالب جديد",
-          academic_year:
-            serverRecord.academic_year || me.user.academic_year || DEFAULT_ACADEMIC_YEAR,
-        });
-        skipNextServerSyncRef.current = true;
+        let guestRecord: Partial<StudentRecord> | null = null;
+        try {
+          const rawGuest = window.localStorage.getItem(STORAGE_KEY);
+          if (rawGuest) {
+            guestRecord = JSON.parse(rawGuest) as Partial<StudentRecord>;
+          }
+        } catch {
+          guestRecord = null;
+        }
+
+        const serverEmpty =
+          serverRecord.completed_courses.length === 0 &&
+          serverRecord.registered_courses.length === 0;
+        const guestHasCourses =
+          Boolean(guestRecord) &&
+          ((guestRecord?.completed_courses?.length ?? 0) > 0 ||
+            (guestRecord?.registered_courses?.length ?? 0) > 0);
+
+        const mergedSource =
+          serverEmpty && guestHasCourses && guestRecord
+            ? {
+                ...serverRecord,
+                student_id: serverRecord.student_id || guestRecord.student_id || "",
+                student_name:
+                  serverRecord.student_name && serverRecord.student_name !== "Student"
+                    ? serverRecord.student_name
+                    : guestRecord.student_name || me.user.full_name || "طالب جديد",
+                major: serverRecord.major || guestRecord.major || me.user.major || "Data Sciences & Analytics",
+                academic_year:
+                  serverRecord.academic_year || guestRecord.academic_year || me.user.academic_year || DEFAULT_ACADEMIC_YEAR,
+                completed_courses: guestRecord.completed_courses ?? [],
+                registered_courses: guestRecord.registered_courses ?? [],
+              }
+            : {
+                ...serverRecord,
+                student_name: serverRecord.student_name || me.user.full_name || "طالب جديد",
+                academic_year:
+                  serverRecord.academic_year || me.user.academic_year || DEFAULT_ACADEMIC_YEAR,
+              };
+
+        const normalized = normalizeStudentRecord(mergedSource);
+        // Only skip server sync if we didn't just migrate guest courses onto an empty account
+        skipNextServerSyncRef.current = !(serverEmpty && guestHasCourses);
         setStudentState(normalized);
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
@@ -181,7 +219,7 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
 
     setSyncStatus("saving");
     syncTimerRef.current = setTimeout(() => {
-      saveUserRecord(student, authToken)
+      saveUserRecord({ ...student, preferred_language: lang }, authToken)
         .then(() => {
           setSyncStatus("saved");
         })
@@ -195,7 +233,7 @@ export function StudentProvider({ children }: { children: React.ReactNode }) {
         clearTimeout(syncTimerRef.current);
       }
     };
-  }, [student, hydrated, authToken]);
+  }, [student, hydrated, authToken, lang]);
 
   // Fetch backend health and course catalog metadata
   useEffect(() => {

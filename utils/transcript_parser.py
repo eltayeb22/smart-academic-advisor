@@ -82,11 +82,14 @@ class StudentRecord(BaseModel):
             c.passed = c.check_passed()
 
         unique = self.get_latest_unique_courses()
+        # Per college bylaws (Article 18): F-graded courses are excluded from
+        # both the GPA denominator (attempted credits) AND the earned-credit total.
         passed_courses = [c for c in unique.values() if c.passed]
         self.total_completed_credits = sum(c.credit_hours for c in passed_courses)
 
-        total_attempted_credits = sum(c.credit_hours for c in unique.values())
-        total_pts = sum(c.points for c in unique.values())
+        # Only passed courses enter the GPA denominator
+        total_attempted_credits = sum(c.credit_hours for c in passed_courses)
+        total_pts = sum(c.points for c in passed_courses)
         self.total_quality_points = round(total_pts, 4)
         self.current_gpa = round(total_pts / total_attempted_credits, 4) if total_attempted_credits > 0 else 0.0
 

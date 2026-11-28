@@ -136,11 +136,14 @@ export function recalculateStudentRecord(record: StudentRecord): StudentRecord {
   let totalQualityPoints = 0;
 
   for (const c of unique.values()) {
-    totalAttemptedCredits += c.credit_hours;
-    totalQualityPoints += c.points ?? 0;
+    // Per college bylaws: F-graded courses are excluded from both the
+    // GPA denominator (attempted credits) and from earned-credit totals.
     if (c.passed) {
+      totalAttemptedCredits += c.credit_hours;
       totalCompletedCredits += c.credit_hours;
+      totalQualityPoints += c.points ?? 0;
     }
+    // F-graded courses contribute 0 quality points, so we can safely skip them.
   }
 
   const currentGpa =

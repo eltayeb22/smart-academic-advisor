@@ -119,12 +119,12 @@ function LoginPageContent() {
         mode === "signin"
           ? await loginUser({ email: trimmedEmail, password })
           : await registerUser({
-              email: trimmedEmail,
-              password,
-              full_name: fullName.trim() || trimmedEmail.split("@")[0],
-              academic_year: academicYear.trim() || "2026/2027",
-              major: major.trim() || "Data Sciences & Analytics",
-            });
+            email: trimmedEmail,
+            password,
+            full_name: fullName.trim() || trimmedEmail.split("@")[0],
+            academic_year: academicYear.trim() || "2026/2027",
+            major: major.trim() || "Data Sciences & Analytics",
+          });
 
       await loginWithToken(response.token);
       router.push("/transcript");
@@ -140,11 +140,7 @@ function LoginPageContent() {
     setOauthNotice(null);
     if (providers && !providers[provider]) {
       const label = provider === "google" ? "Google" : "GitHub";
-      setOauthNotice(
-        lang === "ar"
-          ? `${t.login.oauthNotConfigured} (${label})`
-          : `${t.login.oauthNotConfigured} (${label})`
-      );
+      setOauthNotice(`${t.login.oauthNotConfigured} (${label})`);
       return;
     }
     window.location.href = getOAuthStartUrl(provider);
@@ -259,11 +255,10 @@ function LoginPageContent() {
                       setError(null);
                       setOauthNotice(null);
                     }}
-                    className={`relative pb-3 text-sm transition-colors ${
-                      mode === tab.id
+                    className={`relative pb-3 text-sm transition-colors ${mode === tab.id
                         ? "font-bold text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-ink"
                         : "font-medium text-muted hover:text-ink"
-                    }`}
+                      }`}
                   >
                     {tab.label}
                   </button>
@@ -362,8 +357,8 @@ function LoginPageContent() {
                   {submitting
                     ? t.login.submitting
                     : mode === "signin"
-                    ? t.login.signInButton
-                    : t.login.createAccountButton}
+                      ? t.login.signInButton
+                      : t.login.createAccountButton}
                 </button>
               </form>
 
@@ -401,17 +396,17 @@ function LoginPageContent() {
                   <p className="mt-3 text-xs leading-6 text-muted">
                     {lang === "ar"
                       ? `ملاحظة: تسجيل الدخول عبر ${[
-                          !providers.google ? "Google" : null,
-                          !providers.github ? "GitHub" : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" و ")} يتطلب ضبط مفاتيح OAuth في إعدادات الخادم.`
+                        !providers.google ? "Google" : null,
+                        !providers.github ? "GitHub" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" و ")} يتطلب ضبط مفاتيح OAuth في إعدادات الخادم.`
                       : `Note: ${[
-                          !providers.google ? "Google" : null,
-                          !providers.github ? "GitHub" : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" and ")} OAuth requires client environment variables on the server.`}
+                        !providers.google ? "Google" : null,
+                        !providers.github ? "GitHub" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" and ")} OAuth requires client environment variables on the server.`}
                   </p>
                 )}
               </div>

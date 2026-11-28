@@ -74,6 +74,10 @@ class BylawsRAGEngine:
                     score += text_lower.count(w) * 1.5
 
             if score > 0:
+                # Penalize Table of Contents chunks (dot leaders like "........ 11")
+                toc_dots = len(re.findall(r"\.{5,}", text))
+                if toc_dots > 0:
+                    score *= 0.15
                 scored_chunks.append((score, text))
 
         scored_chunks.sort(key=lambda x: x[0], reverse=True)

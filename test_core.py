@@ -76,6 +76,7 @@ def test_system():
     query_result = search_college_bylaws("مرتبة الشرف والرسوب")
     print(f"Bylaws Excerpt:\n{query_result[:250]}...")
     assert "مرتبة الشرف" in query_result
+    assert ".........." not in query_result, "Expected actual bylaws article, not Table of Contents"
 
     print("\n--- 6. Testing Transcript Import / Export & Portal Paste Parser ---")
     sample_record = StudentRecord(
@@ -152,6 +153,16 @@ def test_system():
         rec_codes = {r["code"].upper() for r in el["recommended_schedule"]}
         assert urgent_codes.isdisjoint(rec_codes), f"Retake duplicated: {urgent_codes & rec_codes}"
         assert "POM100" not in rec_codes
+
+        # 7b-2. Projected GPA matches recalculate_academic_metrics when repeating an F course
+        proj = calculate_projected_gpa(
+            new_courses=[{"course_code": "02-24-00103", "credit_hours": 3, "expected_grade": "A"}],
+            repeat_courses=[{"course_code": "02-24-00107", "credit_hours": 3, "old_grade": "F", "new_grade": "A"}],
+        )
+        # Passed before: 02-24-00101 (3 cr, B=9 pts) + pom100 (2 cr, A=8 pts) = 5 cr, 17 pts
+        # Repeat 02-24-00107 (F -> A, +3 cr, +12 pts) + new 02-24-00103 (A, +3 cr, +12 pts) = 11 cr, 41 pts
+        assert proj["total_attempted_credits_after"] == 11, f"Expected 11, got {proj['total_attempted_credits_after']}"
+        assert proj["projected_gpa"] == round(41.0 / 11, 4), f"Unexpected projected GPA: {proj['projected_gpa']}"
 
     # 7c. Oversized paragraph splitting & real overlap in split_text_into_chunks
     long_text = " ".join([f"word{i}" for i in range(250)])

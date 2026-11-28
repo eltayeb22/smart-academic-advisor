@@ -32,7 +32,14 @@ _OAUTH_STATE_TTL_SECONDS = 10 * 60  # 10 minutes
 
 # ----------------- Crypto & Token Helpers -----------------
 def _get_auth_secret() -> bytes:
-    secret = (os.getenv("AUTH_SECRET") or "").strip() or _DEV_FALLBACK_SECRET
+    secret = (os.getenv("AUTH_SECRET") or "").strip()
+    if not secret:
+        if os.getenv("VERCEL_ENV") == "production":
+            import logging
+            logging.getLogger("academic_advisor.auth").warning(
+                "AUTH_SECRET is not set in production; using insecure fallback secret."
+            )
+        secret = _DEV_FALLBACK_SECRET
     return secret.encode("utf-8")
 
 

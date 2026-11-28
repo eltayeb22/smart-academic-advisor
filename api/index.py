@@ -402,7 +402,7 @@ def parse_portal_text(payload: PortalPasteRequest) -> PortalPasteResponse:
 @app.post("/api/parse-transcript", response_model=StudentRecord, tags=["Transcript"])
 async def parse_transcript(request: Request, file: UploadFile = File(...)) -> StudentRecord:
     """
-    Accepts an uploaded transcript image or PDF, parses it via gemini-3.8-flash
+    Accepts an uploaded transcript image or PDF, parses it via the configured Gemini model
     (with fast serverless failover), and returns a validated StudentRecord JSON.
     Supports BYOK via X-Gemini-Api-Key header with fallback to server GEMINI_API_KEY.
     """

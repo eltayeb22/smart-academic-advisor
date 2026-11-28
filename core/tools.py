@@ -64,34 +64,63 @@ def calculate_projected_gpa(
     student = _get_active_student()
     repeat_courses = repeat_courses or []
 
-    # Repetition rules: Calculate baseline using latest attempt for each unique course
+    # Repetition rules & Bylaws Article 18: only passed unique courses enter the
+    # baseline GPA denominator and quality points.
     unique_courses = student.get_latest_unique_courses()
-    attempted_credits_before = sum(c.credit_hours for c in unique_courses.values())
+    passed_before = [
+        c for c in unique_courses.values()
+        if (c.passed if c.passed is not None else c.check_passed())
+    ]
+    attempted_credits_before = sum(c.credit_hours for c in passed_before)
     total_quality_points = sum(
         (c.points if c.points is not None else c.calculate_points())
-        for c in unique_courses.values()
+        for c in passed_before
     )
 
     current_gpa = student.current_gpa if student.current_gpa > 0 else (
         round(total_quality_points / attempted_credits_before, 4) if attempted_credits_before > 0 else 0.0
     )
 
-    # Process repeats: remove old points and add new points for repeated course slots
+    # Process repeats: align with Bylaws Article 18 (F-graded courses excluded from denominator)
+    failing_grades = {"F", "(F)", "FW", "ABS", "N/A", ""}
     adjusted_quality_points = total_quality_points
     adjusted_attempted_credits = attempted_credits_before
 
     repeat_details = []
     for r in repeat_courses:
-        code = r.get("course_code", "").upper()
-        old_grade = r.get("old_grade", "F").upper()
-        new_grade = r.get("new_grade", "A").upper()
+        code = r.get("course_code", "").strip().upper()
+        old_grade = r.get("old_grade", "F").strip().upper()
+        new_grade = r.get("new_grade", "A").strip().upper()
         credit = int(r.get("credit_hours", 3))
 
-        old_points = GRADE_POINTS.get(old_grade, 0.0) * credit
-        new_points = GRADE_POINTS.get(new_grade, 0.0) * credit
+        existing = unique_courses.get(code)
+        was_passed = (
+            (existing.passed if existing.passed is not None else existing.check_passed())
+            if existing is not None
+            else (old_grade not in failing_grades)
+        )
+        will_pass = new_grade not in failing_grades
 
-        # If the course was already counted in attempted credits, credits count doesn't double
-        adjusted_quality_points = adjusted_quality_points - old_points + new_points
+        old_points = (
+            (
+                existing.points
+                if existing is not None and existing.points is not None
+                else (existing.calculate_points() if existing is not None else GRADE_POINTS.get(old_grade, 0.0) * credit)
+            )
+            if was_passed
+            else 0.0
+        )
+        new_points = (GRADE_POINTS.get(new_grade, 0.0) * credit) if will_pass else 0.0
+
+        if was_passed and will_pass:
+            adjusted_quality_points = adjusted_quality_points - old_points + new_points
+        elif not was_passed and will_pass:
+            adjusted_quality_points += new_points
+            adjusted_attempted_credits += credit
+        elif was_passed and not will_pass:
+            adjusted_quality_points -= old_points
+            adjusted_attempted_credits = max(0, adjusted_attempted_credits - credit)
+
         repeat_details.append({
             "course_code": code,
             "old_grade": old_grade,
@@ -102,17 +131,22 @@ def calculate_projected_gpa(
     # Process new / registered courses
     sem_quality_points = 0.0
     sem_credits = 0
+    cum_new_quality_points = 0.0
+    cum_new_credits = 0
     new_details = []
 
     for nc in new_courses:
         code = nc.get("course_code", "").upper()
         credit = int(nc.get("credit_hours", 3))
-        grade = nc.get("expected_grade", "B").upper()
+        grade = nc.get("expected_grade", "B").strip().upper()
         pt_rate = GRADE_POINTS.get(grade, 0.0)
         course_pts = pt_rate * credit
 
         sem_quality_points += course_pts
         sem_credits += credit
+        if grade not in failing_grades:
+            cum_new_quality_points += course_pts
+            cum_new_credits += credit
         new_details.append({
             "course_code": code,
             "credit_hours": credit,
@@ -120,8 +154,8 @@ def calculate_projected_gpa(
             "points": round(course_pts, 4)
         })
 
-    total_quality_points_after = adjusted_quality_points + sem_quality_points
-    total_attempted_credits_after = adjusted_attempted_credits + sem_credits
+    total_quality_points_after = adjusted_quality_points + cum_new_quality_points
+    total_attempted_credits_after = adjusted_attempted_credits + cum_new_credits
 
     projected_gpa = round(total_quality_points_after / total_attempted_credits_after, 4) if total_attempted_credits_after > 0 else 0.0
     semester_gpa = round(sem_quality_points / sem_credits, 4) if sem_credits > 0 else 0.0

@@ -38,7 +38,7 @@ export default function TranscriptPage() {
 
   // Searchable course picker
   const [courseSearch, setCourseSearch] = useState("");
-  const [selectedCode, setSelectedCode] = useState<string>(courses[0]?.code ?? "CUSTOM");
+  const [selectedCode, setSelectedCode] = useState<string>(courses[0]?.code ?? "");
   const [customCode, setCustomCode] = useState("");
   const [customTitle, setCustomTitle] = useState("");
   const [customCredits, setCustomCredits] = useState(3);
@@ -91,7 +91,7 @@ export default function TranscriptPage() {
   }, [courses, courseSearch]);
 
   useEffect(() => {
-    if (courses.length > 0 && selectedCode === "CUSTOM" && !customCode) {
+    if (courses.length > 0 && !selectedCode && !customCode) {
       setSelectedCode(courses[0].code);
     }
   }, [courses, selectedCode, customCode]);

@@ -13,6 +13,7 @@ interface SimRow {
   label: string;
   credit_hours: number;
   expected_grade: string;
+  isCustom?: boolean;
 }
 
 export default function SimulatorPage() {
@@ -35,15 +36,16 @@ export default function SimulatorPage() {
           label: `${r.course_code} — ${r.course_title}`,
           credit_hours: r.credit_hours,
           expected_grade: "B",
+          isCustom: false,
         }))
       );
     } else if (simCourses.length === 0) {
       const prefix = lang === "ar" ? "مقرر" : "Course";
       setSimCourses([
-        { course_code: "Course 1", label: `${prefix} 1`, credit_hours: 3, expected_grade: "A" },
-        { course_code: "Course 2", label: `${prefix} 2`, credit_hours: 3, expected_grade: "B+" },
-        { course_code: "Course 3", label: `${prefix} 3`, credit_hours: 3, expected_grade: "B" },
-        { course_code: "Course 4", label: `${prefix} 4`, credit_hours: 3, expected_grade: "B+" },
+        { course_code: "Course 1", label: `${prefix} 1`, credit_hours: 3, expected_grade: "A", isCustom: true },
+        { course_code: "Course 2", label: `${prefix} 2`, credit_hours: 3, expected_grade: "B+", isCustom: true },
+        { course_code: "Course 3", label: `${prefix} 3`, credit_hours: 3, expected_grade: "B", isCustom: true },
+        { course_code: "Course 4", label: `${prefix} 4`, credit_hours: 3, expected_grade: "B+", isCustom: true },
       ]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -58,6 +60,7 @@ export default function SimulatorPage() {
         label: `${prefix} ${prev.length + 1}`,
         credit_hours: 3,
         expected_grade: "B",
+        isCustom: true,
       },
     ]);
   };
@@ -206,7 +209,11 @@ export default function SimulatorPage() {
                           setSimCourses((prev) =>
                             prev.map((c, i) =>
                               i === idx
-                                ? { ...c, label: e.target.value, course_code: e.target.value }
+                                ? {
+                                    ...c,
+                                    label: e.target.value,
+                                    course_code: c.isCustom ? e.target.value : c.course_code,
+                                  }
                                 : c
                             )
                           )
