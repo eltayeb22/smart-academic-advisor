@@ -14,32 +14,20 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light");
+  const [theme, setTheme] = useState<Theme>("dark");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    let stored: string | null = null;
     try {
-      stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-    } catch {
-      // Use the system preference when storage is unavailable.
-    }
-
-    setTheme(stored === "dark" || stored === "light" ? stored : media.matches ? "dark" : "light");
-    setHydrated(true);
-
-    const handleSystemChange = (event: MediaQueryListEvent) => {
-      try {
-        if (window.localStorage.getItem(THEME_STORAGE_KEY)) return;
-      } catch {
-        // Follow the system preference when storage is unavailable.
+      const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+      if (stored === "dark" || stored === "light") {
+        setTheme(stored);
       }
-      setTheme(event.matches ? "dark" : "light");
-    };
-
-    media.addEventListener("change", handleSystemChange);
-    return () => media.removeEventListener("change", handleSystemChange);
+    } catch {
+      // Keep the dark default when storage is unavailable.
+    } finally {
+      setHydrated(true);
+    }
   }, []);
 
   useEffect(() => {

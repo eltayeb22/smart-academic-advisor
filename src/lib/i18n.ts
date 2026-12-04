@@ -3,8 +3,8 @@ export type Language = "ar" | "en";
 export const translations = {
   ar: {
     common: {
-      brand: "المرشد الأكاديمي",
-      brandFull: "المرشد الأكاديمي الذكي",
+      brand: "دليل",
+      brandFull: "دليل",
       loading: "جاري التحميل...",
       save: "حفظ",
       saving: "جاري الحفظ...",
@@ -59,7 +59,7 @@ export const translations = {
       privacyTitle: "الخصوصية واللائحة",
       privacyBody:
         "عند تسجيل الدخول يُحفظ سجلك الأكاديمي ومحادثاتك بشكل آمن في قاعدة بيانات حسابك، بينما يُحفظ في وضع الضيف محلياً داخل متصفحك. تُحسب النقاط وفق سلم التقديرات الرسمي (المادة 9) وقواعد العبء الدراسي ومرتبة الشرف (المادتان 12 و22).",
-      college: "Smart Academic Advisor — كلية الحاسبات وعلوم البيانات",
+      college: "دليل — كلية الحاسبات وعلوم البيانات",
       stack: "Next.js · FastAPI · Google Gemini",
     },
     landing: {
@@ -348,8 +348,8 @@ export const translations = {
   },
   en: {
     common: {
-      brand: "Academic Advisor",
-      brandFull: "Smart Academic Advisor",
+      brand: "دليل",
+      brandFull: "دليل",
       loading: "Loading...",
       save: "Save",
       saving: "Saving...",
@@ -404,7 +404,7 @@ export const translations = {
       privacyTitle: "Privacy & Bylaws",
       privacyBody:
         "When signed in, your transcript and chat history persist securely in your account database; in guest mode, data stays locally in your browser. GPA and honors rules strictly follow Articles 9, 12, and 22.",
-      college: "Smart Academic Advisor — Faculty of Computing & Data Sciences",
+      college: "دليل — Faculty of Computing & Data Sciences",
       stack: "Next.js · FastAPI · Google Gemini",
     },
     landing: {

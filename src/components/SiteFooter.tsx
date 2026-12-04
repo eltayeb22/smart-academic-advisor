@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
 
 export default function SiteFooter() {
@@ -12,10 +13,14 @@ export default function SiteFooter() {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-6 w-6 items-center justify-center bg-ink text-[11px] font-bold text-on-ink">
-                SA
-              </span>
-              <span className="text-sm font-bold text-ink">{t.common.brandFull}</span>
+              <Image
+                src="/daleel-mark.png"
+                alt=""
+                width={44}
+                height={44}
+                className="h-11 w-11 rounded-xl bg-white object-contain"
+              />
+              <span className="text-xl font-semibold tracking-tight text-ink">{t.common.brandFull}</span>
             </div>
             <p className="mt-4 max-w-sm text-sm leading-7 text-muted">{t.footer.description}</p>
           </div>

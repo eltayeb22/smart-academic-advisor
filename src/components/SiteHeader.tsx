@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Languages, LogIn, LogOut, Menu, Moon, Sun, X } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useStudent } from "@/context/StudentContext";
@@ -10,8 +11,8 @@ import { useTheme } from "@/context/ThemeContext";
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  const { lang, setLang, t } = useLanguage();
-  const { health, apiError, user, logout } = useStudent();
+  const { lang, setLang, toggleLang, t } = useLanguage();
+  const { user, logout } = useStudent();
   const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -23,192 +24,197 @@ export default function SiteHeader() {
     { href: "/catalog", label: t.nav.catalog },
   ];
 
+  const languageLabel = lang === "en" ? "التبديل إلى العربية" : "Switch to English";
+
   return (
-    <header className="sticky top-0 z-40 border-b border-rule bg-surface/95 backdrop-blur-sm">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
-        {/* Brand */}
-        <Link href="/" className="flex shrink-0 items-center gap-3 text-ink">
-          <span className="flex h-7 w-7 items-center justify-center bg-ink text-xs font-bold tracking-tight text-on-ink">
-            SA
-          </span>
-          <span className="text-sm font-bold tracking-tight">{t.common.brand}</span>
-        </Link>
-
-        {/* Desktop Nav */}
-        <nav className="hidden items-center gap-6 lg:flex">
-          {navLinks.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`relative py-5 text-sm transition-colors ${
-                  active
-                    ? "font-bold text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-ink"
-                    : "font-medium text-muted hover:text-ink"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Right Controls: Language Toggle + Auth + Status + Mobile Toggle */}
-        <div className="flex items-center gap-4">
-          {/* Clean AR | EN text toggle (no pill) */}
-          <div
-            className="flex items-center gap-1.5 font-mono text-xs"
-            role="group"
-            aria-label="Language"
+    <header className="sticky top-3 z-40 mt-3 px-3 sm:px-5">
+      <div className="mx-auto max-w-7xl">
+        <div className="flex h-16 items-center justify-between gap-2 rounded-full border border-rule bg-surface/90 px-2.5 shadow-[0_8px_30px_rgb(0_0_0/0.12)] backdrop-blur-xl sm:px-4">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2.5 rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cobalt"
+            aria-label={t.common.brand}
           >
-            <button
-              type="button"
-              onClick={() => setLang("ar")}
-              className={`px-0.5 transition-colors ${
-                lang === "ar" ? "font-bold text-ink underline underline-offset-4" : "text-muted hover:text-ink"
-              }`}
-            >
-              AR
-            </button>
-            <span className="text-rule">|</span>
-            <button
-              type="button"
-              onClick={() => setLang("en")}
-              className={`px-0.5 transition-colors ${
-                lang === "en" ? "font-bold text-ink underline underline-offset-4" : "text-muted hover:text-ink"
-              }`}
-            >
-              EN
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="p-1.5 text-muted transition-colors hover:text-ink"
-            aria-label={theme === "dark" ? t.common.lightMode : t.common.darkMode}
-            aria-pressed={theme === "dark"}
-            title={theme === "dark" ? t.common.lightMode : t.common.darkMode}
-          >
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-
-          <span className="hidden h-4 w-px bg-rule sm:inline-block" />
-
-          {/* Auth Controls (Desktop) */}
-          <div className="hidden items-center gap-3 text-xs sm:flex">
-            {user ? (
-              <>
-                <Link
-                  href="/login"
-                  className="max-w-[140px] truncate font-semibold text-ink hover:text-cobalt"
-                  title={user.email}
-                >
-                  {user.full_name || user.email}
-                </Link>
-                <button
-                  type="button"
-                  onClick={logout}
-                  className="text-muted transition-colors hover:text-ink"
-                >
-                  {t.nav.logout}
-                </button>
-              </>
-            ) : (
-              <Link
-                href="/login"
-                className={`font-semibold transition-colors ${
-                  pathname === "/login"
-                    ? "text-cobalt underline underline-offset-4"
-                    : "text-ink hover:text-cobalt"
-                }`}
-              >
-                {t.nav.login}
-              </Link>
-            )}
-          </div>
-
-          {/* Minimal Status Text */}
-          <div className="hidden items-center gap-2 border-s border-rule ps-4 text-xs text-muted xl:flex">
-            <span
-              className={`h-1.5 w-1.5 ${
-                health ? "bg-success" : apiError ? "bg-danger" : "bg-muted"
-              }`}
+            <Image
+              src="/daleel-mark.png"
+              alt=""
+              width={40}
+              height={40}
+              priority
+              className="h-10 w-10 rounded-full bg-white object-contain ring-1 ring-rule"
             />
-            <span>
-              {health
-                ? t.common.connected
-                : apiError
-                  ? t.common.disconnected
-                  : t.common.connecting}
+            <span className="hidden text-xl font-semibold tracking-tight min-[420px]:inline">
+              {t.common.brand}
             </span>
-          </div>
+          </Link>
 
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            className="p-1.5 text-ink lg:hidden"
-            aria-label={t.nav.menu}
-          >
-            {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Nav */}
-      {menuOpen && (
-        <div className="border-t border-rule bg-surface px-6 py-4 lg:hidden">
-          <nav className="flex flex-col divide-y divide-rule">
+          <nav className="hidden items-center gap-1 lg:flex">
             {navLinks.map((item) => {
               const active = pathname === item.href;
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={() => setMenuOpen(false)}
-                  className={`py-3 text-sm ${
-                    active ? "font-bold text-ink" : "font-medium text-muted"
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-full px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
+                    active
+                      ? "bg-paper font-semibold text-ink"
+                      : "font-medium text-muted hover:bg-paper hover:text-ink"
                   }`}
                 >
                   {item.label}
                 </Link>
               );
             })}
-            <div className="flex items-center justify-between py-3 text-sm">
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div
+              className="hidden items-center rounded-full border border-rule bg-paper p-1 sm:flex"
+              role="group"
+              aria-label={lang === "en" ? "Choose language" : "اختر اللغة"}
+            >
+              <button
+                type="button"
+                onClick={() => setLang("en")}
+                aria-pressed={lang === "en"}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
+                  lang === "en" ? "bg-ink text-on-ink" : "text-muted hover:text-ink"
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang("ar")}
+                aria-pressed={lang === "ar"}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
+                  lang === "ar" ? "bg-ink text-on-ink" : "text-muted hover:text-ink"
+                }`}
+              >
+                عربي
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleLang}
+              className="inline-flex items-center gap-1 rounded-full border border-rule px-2.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt sm:hidden"
+              aria-label={languageLabel}
+              title={languageLabel}
+            >
+              <Languages className="h-4 w-4" />
+              <span>{lang === "en" ? "عربي" : "EN"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+              aria-label={theme === "dark" ? t.common.lightMode : t.common.darkMode}
+              aria-pressed={theme === "dark"}
+              title={theme === "dark" ? t.common.lightMode : t.common.darkMode}
+            >
+              {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            <div className="hidden items-center gap-2 md:flex">
               {user ? (
                 <>
                   <Link
                     href="/login"
-                    onClick={() => setMenuOpen(false)}
-                    className="font-semibold text-ink"
+                    className="max-w-32 truncate rounded-full px-2 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
+                    title={user.email}
                   >
                     {user.full_name || user.email}
                   </Link>
                   <button
                     type="button"
-                    onClick={() => {
-                      logout();
-                      setMenuOpen(false);
-                    }}
-                    className="text-xs font-medium text-muted hover:text-ink"
+                    onClick={logout}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-rule px-3 py-2 text-xs font-semibold text-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
                   >
+                    <LogOut className="h-3.5 w-3.5" />
                     {t.nav.logout}
                   </button>
                 </>
               ) : (
                 <Link
                   href="/login"
-                  onClick={() => setMenuOpen(false)}
-                  className="font-semibold text-cobalt"
+                  className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-on-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt"
                 >
+                  <LogIn className="h-4 w-4" />
                   {t.nav.login}
                 </Link>
               )}
             </div>
-          </nav>
+
+            {!user && (
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-2 text-xs font-semibold text-on-ink transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt md:hidden"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {t.nav.login}
+              </Link>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt lg:hidden"
+              aria-label={t.nav.menu}
+              aria-expanded={menuOpen}
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
-      )}
+
+        {menuOpen && (
+          <div className="mt-2 rounded-3xl border border-rule bg-surface/95 p-3 shadow-xl backdrop-blur-xl lg:hidden">
+            <nav className="flex flex-col gap-1">
+              {navLinks.map((item) => {
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMenuOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={`rounded-xl px-4 py-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cobalt ${
+                      active ? "bg-paper font-semibold text-ink" : "font-medium text-muted hover:bg-paper"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </nav>
+            {user && (
+              <div className="mt-2 flex items-center justify-between gap-3 border-t border-rule px-3 pt-3 text-sm">
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="truncate font-semibold text-ink"
+                >
+                  {user.full_name || user.email}
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    setMenuOpen(false);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted hover:text-ink"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  {t.nav.logout}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </header>
   );
 }

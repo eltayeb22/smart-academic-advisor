@@ -10,7 +10,7 @@ const themeScript = `
 (function () {
   try {
     var stored = localStorage.getItem("smart_academic_advisor_theme_v1");
-    var dark = stored === "dark" || (!stored && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var dark = stored !== "light";
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.style.colorScheme = dark ? "dark" : "light";
   } catch (_) {}
@@ -18,9 +18,10 @@ const themeScript = `
 `;
 
 export const metadata: Metadata = {
-  title: "المرشد الأكاديمي الذكي — Smart Academic Advisor",
+  title: "دليل — Daleel",
   description:
-    "منصة إرشاد أكاديمي مبنية على لائحة الساعات المعتمدة الرسمية، تجمع بين الحسابات الدقيقة للمعدل التراكمي وشجرة المتطلبات السابقة والذكاء الاصطناعي.",
+    "دليل هو مساعدك الأكاديمي للتخطيط وحساب المعدل وفحص المتطلبات السابقة وفق اللائحة الرسمية.",
+  icons: { icon: "/daleel-mark.png" },
 };
 
 export default function RootLayout({
@@ -29,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="en" dir="ltr" className="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />

@@ -18,7 +18,7 @@ interface LanguageContextValue {
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = useState<Language>("ar");
+  const [lang, setLangState] = useState<Language>("en");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
