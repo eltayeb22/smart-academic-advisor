@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { useState } from "react";
 import { useLanguage } from "@/context/LanguageContext";
 import { useStudent } from "@/context/StudentContext";
+import { useTheme } from "@/context/ThemeContext";
 
 export default function SiteHeader() {
   const pathname = usePathname();
   const { lang, setLang, t } = useLanguage();
   const { health, apiError, user, logout } = useStudent();
+  const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navLinks = [
@@ -22,11 +24,11 @@ export default function SiteHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-rule bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b border-rule bg-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
         {/* Brand */}
         <Link href="/" className="flex shrink-0 items-center gap-3 text-ink">
-          <span className="flex h-7 w-7 items-center justify-center bg-ink text-xs font-bold tracking-tight text-white">
+          <span className="flex h-7 w-7 items-center justify-center bg-ink text-xs font-bold tracking-tight text-on-ink">
             SA
           </span>
           <span className="text-sm font-bold tracking-tight">{t.common.brand}</span>
@@ -81,6 +83,17 @@ export default function SiteHeader() {
             </button>
           </div>
 
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-1.5 text-muted transition-colors hover:text-ink"
+            aria-label={theme === "dark" ? t.common.lightMode : t.common.darkMode}
+            aria-pressed={theme === "dark"}
+            title={theme === "dark" ? t.common.lightMode : t.common.darkMode}
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
           <span className="hidden h-4 w-px bg-rule sm:inline-block" />
 
           {/* Auth Controls (Desktop) */}
@@ -120,7 +133,7 @@ export default function SiteHeader() {
           <div className="hidden items-center gap-2 border-s border-rule ps-4 text-xs text-muted xl:flex">
             <span
               className={`h-1.5 w-1.5 ${
-                health ? "bg-emerald-700" : apiError ? "bg-red-700" : "bg-neutral-400"
+                health ? "bg-success" : apiError ? "bg-danger" : "bg-muted"
               }`}
             />
             <span>
@@ -145,7 +158,7 @@ export default function SiteHeader() {
 
       {/* Mobile Nav */}
       {menuOpen && (
-        <div className="border-t border-rule bg-white px-6 py-4 lg:hidden">
+        <div className="border-t border-rule bg-surface px-6 py-4 lg:hidden">
           <nav className="flex flex-col divide-y divide-rule">
             {navLinks.map((item) => {
               const active = pathname === item.href;

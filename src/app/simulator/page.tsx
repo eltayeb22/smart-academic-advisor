@@ -107,7 +107,7 @@ export default function SimulatorPage() {
   };
 
   return (
-    <main className="bg-white text-ink">
+    <main className="bg-surface text-ink">
       {/* Header Band */}
       <section className="border-b border-rule bg-paper">
         <div className="mx-auto max-w-6xl px-6 py-12">
@@ -120,7 +120,14 @@ export default function SimulatorPage() {
       <section className="mx-auto max-w-6xl px-6 py-12">
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           {/* Inputs Column */}
-          <div className="space-y-10 lg:col-span-7">
+          <form
+            className="space-y-10 lg:col-span-7"
+            aria-busy={loading}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleCalculate();
+            }}
+          >
             {/* Repeats */}
             <div>
               <div className="border-b border-ink pb-3">
@@ -162,7 +169,7 @@ export default function SimulatorPage() {
                             onChange={(e) =>
                               setRepeatGrades((prev) => ({ ...prev, [code]: e.target.value }))
                             }
-                            className="border border-rule bg-white px-2.5 py-1 font-mono text-xs font-semibold text-ink"
+                            className="border border-rule bg-surface px-2.5 py-1 font-mono text-xs font-semibold text-ink"
                           >
                             {PASSING_GRADE_OPTIONS.map((g) => (
                               <option key={g} value={g}>
@@ -218,7 +225,7 @@ export default function SimulatorPage() {
                             )
                           )
                         }
-                        className="col-span-6 border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                        className="col-span-6 border border-rule bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                       />
                       <input
                         type="number"
@@ -237,7 +244,7 @@ export default function SimulatorPage() {
                             )
                           )
                         }
-                        className="col-span-2 border border-rule bg-white px-2 py-2 text-center font-mono text-sm tabular-nums text-ink focus:border-ink focus:outline-none"
+                        className="col-span-2 border border-rule bg-surface px-2 py-2 text-center font-mono text-sm tabular-nums text-ink focus:border-ink focus:outline-none"
                       />
                       <select
                         value={item.expected_grade}
@@ -248,7 +255,7 @@ export default function SimulatorPage() {
                             )
                           )
                         }
-                        className="col-span-3 border border-rule bg-white px-2.5 py-2 font-mono text-sm font-semibold text-ink focus:border-ink focus:outline-none"
+                        className="col-span-3 border border-rule bg-surface px-2.5 py-2 font-mono text-sm font-semibold text-ink focus:border-ink focus:outline-none"
                       >
                         {GRADE_OPTIONS.map((g) => (
                           <option key={g} value={g}>
@@ -259,7 +266,7 @@ export default function SimulatorPage() {
                       <button
                         type="button"
                         onClick={() => setSimCourses((prev) => prev.filter((_, i) => i !== idx))}
-                        className="col-span-1 flex justify-end p-1 text-muted hover:text-red-700"
+                        className="col-span-1 flex justify-end p-1 text-muted hover:text-danger"
                         aria-label={t.common.delete}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -269,23 +276,27 @@ export default function SimulatorPage() {
                 </div>
               )}
 
-              {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
+              {error && (
+                <p role="alert" aria-live="assertive" className="mt-4 text-sm text-danger">
+                  {error}
+                </p>
+              )}
 
               <button
-                type="button"
+                type="submit"
                 disabled={loading || simCourses.length === 0}
-                onClick={handleCalculate}
-                className="mt-6 inline-flex w-full items-center justify-center gap-2 bg-ink px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800 disabled:opacity-40"
+                aria-busy={loading}
+                className="mt-6 inline-flex w-full items-center justify-center gap-2 bg-ink px-6 py-3 text-sm font-semibold text-on-ink transition-colors hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? t.simulator.simulating : t.simulator.runSimulation}
               </button>
             </div>
-          </div>
+          </form>
 
           {/* Results Ledger Column */}
           <div className="lg:col-span-5">
-            <div className="border border-rule bg-paper p-7">
+            <div className="rounded-xl border border-rule bg-paper p-7">
               <div className="flex items-center justify-between border-b border-rule pb-4">
                 <h2 className="text-sm font-bold text-ink">{t.simulator.projectedSummary}</h2>
                 <span className="font-mono text-xs text-muted">DETERMINISTIC</span>
@@ -308,8 +319,8 @@ export default function SimulatorPage() {
                       <span
                         className={`font-mono text-sm font-semibold tabular-nums ${
                           result.gpa_projection.gpa_difference >= 0
-                            ? "text-emerald-700"
-                            : "text-red-700"
+                            ? "text-success"
+                            : "text-danger"
                         }`}
                       >
                         {result.gpa_projection.gpa_difference >= 0 ? "+" : ""}

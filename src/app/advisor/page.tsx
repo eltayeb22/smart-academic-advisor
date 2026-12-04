@@ -398,7 +398,7 @@ export default function AdvisorPage() {
         <button
           type="button"
           onClick={handleNewChat}
-          className="flex flex-1 items-center justify-center gap-2 border border-rule bg-white px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink"
+          className="flex flex-1 items-center justify-center gap-2 border border-rule bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{t.advisor.newChat}</span>
@@ -443,8 +443,8 @@ export default function AdvisorPage() {
                     }}
                     className={`group flex cursor-pointer items-start justify-between gap-2 px-4 py-3 text-start transition-colors ${
                       active
-                        ? "border-s-2 border-s-ink bg-white text-ink"
-                        : "text-muted hover:bg-white/70 hover:text-ink"
+                        ? "border-s-2 border-s-ink bg-surface text-ink"
+                        : "text-muted hover:bg-surface/70 hover:text-ink"
                     }`}
                   >
                     <div className="flex min-w-0 flex-1 items-start gap-2">
@@ -469,7 +469,7 @@ export default function AdvisorPage() {
                     <button
                       type="button"
                       onClick={(e) => void handleDeleteSession(e, session.id)}
-                      className="shrink-0 p-1 text-muted opacity-70 transition-colors hover:text-red-700 group-hover:opacity-100"
+                      className="shrink-0 p-1 text-muted opacity-70 transition-colors hover:text-danger group-hover:opacity-100"
                       aria-label={t.advisor.deleteSession}
                       title={t.advisor.deleteSession}
                     >
@@ -515,7 +515,7 @@ export default function AdvisorPage() {
   );
 
   return (
-    <main className="relative flex h-[calc(100vh-4.0625rem)] min-h-[560px] w-full overflow-hidden bg-white text-ink">
+    <main className="relative flex h-[calc(100vh-4.0625rem)] min-h-[560px] w-full overflow-hidden bg-surface text-ink">
       {/* Desktop Collapsible Sidebar */}
       {sidebarOpen && (
         <aside className="hidden h-full w-72 shrink-0 border-e border-rule lg:block">
@@ -539,15 +539,15 @@ export default function AdvisorPage() {
       )}
 
       {/* Main Chat Workspace */}
-      <section className="flex min-w-0 flex-1 flex-col bg-white">
+      <section className="flex min-w-0 flex-1 flex-col bg-surface">
         {/* Top Thin Utility Bar */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-rule bg-white px-4 py-2.5 sm:px-6">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-rule bg-surface px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             {/* Desktop Sidebar Toggle */}
             <button
               type="button"
               onClick={() => setSidebarOpen((v) => !v)}
-              className="hidden items-center gap-1.5 border border-rule bg-white px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink lg:inline-flex"
+              className="hidden items-center gap-1.5 border border-rule bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink lg:inline-flex"
               aria-label={t.advisor.toggleSidebar}
               title={t.advisor.toggleSidebar}
             >
@@ -558,7 +558,7 @@ export default function AdvisorPage() {
             <button
               type="button"
               onClick={() => setMobileSidebarOpen(true)}
-              className="inline-flex items-center gap-1.5 border border-rule bg-white px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink lg:hidden"
+              className="inline-flex items-center gap-1.5 border border-rule bg-surface px-2.5 py-1.5 text-xs font-medium text-ink transition-colors hover:border-ink lg:hidden"
               aria-label={t.advisor.toggleSidebar}
             >
               <PanelLeft className="h-3.5 w-3.5" />
@@ -612,8 +612,8 @@ export default function AdvisorPage() {
               }}
               className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                 keyPanelOpen || usingPersonalKey
-                  ? "border-cobalt bg-white text-cobalt"
-                  : "border-rule bg-white text-ink hover:border-ink"
+                  ? "border-cobalt bg-surface text-cobalt"
+                  : "border-rule bg-surface text-ink hover:border-ink"
               }`}
             >
               <KeyRound className="h-3.5 w-3.5" />
@@ -664,7 +664,7 @@ export default function AdvisorPage() {
                     onChange={(e) => setKeyDraft(e.target.value)}
                     placeholder={t.advisor.apiKeyPlaceholder}
                     dir="ltr"
-                    className="w-full border border-rule bg-white px-3 py-2 pe-9 font-mono text-xs text-ink placeholder:text-muted focus:border-ink focus:outline-none"
+                    className="w-full border border-rule bg-surface px-3 py-2 pe-9 font-mono text-xs text-ink placeholder:text-muted focus:border-ink focus:outline-none"
                   />
                   <button
                     type="button"
@@ -682,7 +682,7 @@ export default function AdvisorPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="submit"
-                    className="bg-ink px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-neutral-800"
+                    className="bg-ink px-4 py-2 text-xs font-semibold text-on-ink transition-colors hover:bg-ink/90"
                   >
                     {t.advisor.apiKeySave}
                   </button>
@@ -690,7 +690,7 @@ export default function AdvisorPage() {
                     <button
                       type="button"
                       onClick={handleClearApiKey}
-                      className="border border-rule bg-white px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink"
+                      className="border border-rule bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-ink"
                     >
                       {t.advisor.apiKeyClear}
                     </button>
@@ -698,7 +698,7 @@ export default function AdvisorPage() {
                   <button
                     type="button"
                     onClick={() => setKeyPanelOpen(false)}
-                    className="border border-rule bg-white px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-ink hover:text-ink"
+                    className="border border-rule bg-surface px-3 py-2 text-xs font-medium text-muted transition-colors hover:border-ink hover:text-ink"
                   >
                     {t.common.close}
                   </button>
@@ -757,7 +757,7 @@ export default function AdvisorPage() {
                 {messages.map((msg, idx) =>
                   msg.role === "user" ? (
                     <div key={idx} className="flex justify-end">
-                      <article className="max-w-[85%] border border-rule bg-paper px-4 py-3 text-ink sm:max-w-[78%]">
+                      <article className="max-w-[85%] rounded-xl border border-rule bg-paper px-4 py-3 text-ink sm:max-w-[78%]">
                         <div className="mb-1 text-[11px] font-bold text-muted">
                           {user?.full_name || student.student_name || (isAr ? "الطالب" : "Student")}
                         </div>
@@ -779,7 +779,7 @@ export default function AdvisorPage() {
                           </span>
                         )}
                       </div>
-                      <div className="space-y-3 text-sm leading-7 text-neutral-800 [&_strong]:font-bold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-1 [&_h1]:text-lg [&_h1]:font-bold [&_h1]:text-ink [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-ink [&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-ink [&_blockquote]:border-s-2 [&_blockquote]:border-rule [&_blockquote]:ps-3 [&_blockquote]:text-muted [&_a]:text-cobalt [&_a]:underline [&_code]:bg-paper [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink [&_pre]:overflow-x-auto [&_pre]:border [&_pre]:border-rule [&_pre]:bg-paper [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-rule [&_th]:bg-paper [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:text-xs [&_th]:font-bold [&_td]:border [&_td]:border-rule [&_td]:px-3 [&_td]:py-2 [&_td]:text-start [&_td]:text-xs">
+                      <div className="space-y-3 text-sm leading-7 text-ink/90 [&_strong]:font-bold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:ps-5 [&_ol]:list-decimal [&_ol]:ps-5 [&_li]:my-1 [&_h1]:text-lg [&_h1]:font-bold [&_h1]:text-ink [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-ink [&_h3]:text-sm [&_h3]:font-bold [&_h3]:text-ink [&_blockquote]:border-s-2 [&_blockquote]:border-rule [&_blockquote]:ps-3 [&_blockquote]:text-muted [&_a]:text-cobalt [&_a]:underline [&_code]:bg-paper [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_code]:text-ink [&_pre]:overflow-x-auto [&_pre]:border [&_pre]:border-rule [&_pre]:bg-paper [&_pre]:p-3 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-rule [&_th]:bg-paper [&_th]:px-3 [&_th]:py-2 [&_th]:text-start [&_th]:text-xs [&_th]:font-bold [&_td]:border [&_td]:border-rule [&_td]:px-3 [&_td]:py-2 [&_td]:text-start [&_td]:text-xs">
                         <ReactMarkdown remarkPlugins={[remarkGfm]}>
                           {msg.content}
                         </ReactMarkdown>
@@ -789,7 +789,7 @@ export default function AdvisorPage() {
                 )}
 
                 {sending && (
-                  <div className="flex items-center gap-2.5 border-t border-rule pt-5 text-sm text-muted">
+                  <div role="status" aria-live="polite" className="flex items-center gap-2.5 border-t border-rule pt-5 text-sm text-muted">
                     <Loader2 className="h-4 w-4 animate-spin text-ink" />
                     <span>{t.advisor.sending}</span>
                   </div>
@@ -802,16 +802,21 @@ export default function AdvisorPage() {
         </div>
 
         {/* Pinned Bottom Gemini-Style Composer */}
-        <div className="shrink-0 border-t border-rule bg-white px-4 py-3 sm:px-6 sm:py-4">
+        <div className="shrink-0 border-t border-rule bg-surface px-4 py-3 sm:px-6 sm:py-4">
           <div className="mx-auto w-full max-w-3xl">
-            {error && <p className="mb-2 text-xs text-red-700">{error}</p>}
+            {error && (
+              <p role="alert" aria-live="assertive" className="mb-2 text-xs text-danger">
+                {error}
+              </p>
+            )}
 
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSend();
               }}
-              className="flex items-end gap-2 border border-rule bg-paper p-2 transition-colors focus-within:border-ink focus-within:bg-white"
+              aria-busy={sending}
+              className="flex items-end gap-2 rounded-xl border border-rule bg-paper p-2 transition-colors focus-within:border-ink focus-within:bg-surface"
             >
               <textarea
                 ref={textareaRef}
@@ -826,7 +831,8 @@ export default function AdvisorPage() {
               <button
                 type="submit"
                 disabled={sending || !input.trim()}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 bg-ink px-4 text-xs font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
+                aria-busy={sending}
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 bg-ink px-4 text-xs font-semibold text-on-ink transition-colors hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {sending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

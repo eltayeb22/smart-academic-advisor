@@ -33,6 +33,8 @@ export const translations = {
       signedIn: "مسجل الدخول",
       error: "حدث خطأ",
       success: "تم بنجاح",
+      lightMode: "التبديل إلى الوضع الفاتح",
+      darkMode: "التبديل إلى الوضع الداكن",
     },
     nav: {
       home: "الرئيسية",
@@ -175,6 +177,13 @@ export const translations = {
       goToTranscript: "فتح السجل الأكاديمي",
       goToAdvisor: "فتح المرشد الذكي",
       guestNotice: "يمكنك أيضاً استخدام المنصة كضيف؛ ستُحفظ بياناتك محلياً في المتصفح فقط.",
+      errors: {
+        fullNameRequired: "أدخل اسمك الكامل.",
+        emailRequired: "أدخل بريدك الإلكتروني.",
+        emailInvalid: "أدخل بريداً إلكترونياً صالحاً.",
+        passwordRequired: "أدخل كلمة المرور.",
+        passwordShort: "يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.",
+      },
     },
     transcript: {
       title: "السجل الأكاديمي",
@@ -234,6 +243,16 @@ export const translations = {
       semester: "الفصل",
       points: "النقاط",
       actions: "إجراء",
+      addCourseErrors: {
+        courseRequired: "اختر مقرراً من نتائج الدليل.",
+        codeRequired: "أدخل كود المقرر.",
+        titleRequired: "أدخل اسم المقرر.",
+        creditsRequired: "أدخل عدد الساعات المعتمدة.",
+        creditsInvalid: "يجب أن تكون الساعات رقماً صحيحاً بين 1 و6.",
+        semesterRequired: "أدخل الفصل الدراسي.",
+        statusInvalid: "اختر حالة صالحة للمقرر.",
+        gradeInvalid: "اختر تقديراً صالحاً.",
+      },
     },
     advisor: {
       title: "المرشد الأكاديمي الذكي",
@@ -359,6 +378,8 @@ export const translations = {
       signedIn: "Signed In",
       error: "Error",
       success: "Success",
+      lightMode: "Switch to light mode",
+      darkMode: "Switch to dark mode",
     },
     nav: {
       home: "Home",
@@ -501,6 +522,13 @@ export const translations = {
       goToTranscript: "Open Transcript",
       goToAdvisor: "Open AI Advisor",
       guestNotice: "You can also continue as a guest; your data will be stored locally in this browser.",
+      errors: {
+        fullNameRequired: "Enter your full name.",
+        emailRequired: "Enter your email address.",
+        emailInvalid: "Enter a valid email address.",
+        passwordRequired: "Enter your password.",
+        passwordShort: "Password must be at least 6 characters.",
+      },
     },
     transcript: {
       title: "Academic Transcript",
@@ -560,6 +588,16 @@ export const translations = {
       semester: "Semester",
       points: "Points",
       actions: "Action",
+      addCourseErrors: {
+        courseRequired: "Select a course from the catalog results.",
+        codeRequired: "Enter the course code.",
+        titleRequired: "Enter the course title.",
+        creditsRequired: "Enter the credit hours.",
+        creditsInvalid: "Credits must be a whole number between 1 and 6.",
+        semesterRequired: "Enter the semester.",
+        statusInvalid: "Select a valid course status.",
+        gradeInvalid: "Select a valid grade.",
+      },
     },
     advisor: {
       title: "AI Academic Advisor",

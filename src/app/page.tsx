@@ -13,7 +13,7 @@ export default function LandingPage() {
   const ForwardArrow = dir === "rtl" ? ArrowLeft : ArrowRight;
 
   return (
-    <main className="bg-white text-ink">
+    <main className="bg-surface text-ink">
       {/* Hero Section */}
       <section className="mx-auto max-w-6xl px-6 py-20 md:py-28">
         <div className="grid grid-cols-1 items-start gap-14 lg:grid-cols-12">
@@ -28,7 +28,7 @@ export default function LandingPage() {
             <div className="mt-10 flex flex-wrap items-center gap-4">
               <Link
                 href="/transcript"
-                className="inline-flex items-center gap-2 bg-ink px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
+                className="inline-flex items-center gap-2 bg-ink px-6 py-3 text-sm font-semibold text-on-ink transition-colors hover:bg-ink/90"
               >
                 {t.landing.ctaTranscript}
                 <ForwardArrow className="h-4 w-4" />
@@ -43,7 +43,7 @@ export default function LandingPage() {
           </div>
 
           {/* Architectural Reference Ledger */}
-          <div className="border border-rule bg-paper p-7 lg:col-span-5">
+          <div className="rounded-xl border border-rule bg-paper p-7 lg:col-span-5">
             <div className="flex items-center justify-between border-b border-rule pb-4">
               <span className="text-sm font-bold text-ink">{t.landing.ledgerTitle}</span>
               <span className="font-mono text-xs text-muted">{t.landing.ledgerCode}</span>
@@ -178,7 +178,7 @@ export default function LandingPage() {
       </section>
 
       {/* Final Call to Action */}
-      <section className="border-t border-rule bg-white">
+      <section className="border-t border-rule bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-6 py-16 md:flex-row md:items-center">
           <div>
             <h2 className="text-2xl font-extrabold text-ink">{t.landing.finalTitle}</h2>
@@ -187,7 +187,7 @@ export default function LandingPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href="/transcript"
-              className="inline-flex items-center gap-2 bg-ink px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
+              className="inline-flex items-center gap-2 bg-ink px-6 py-3 text-sm font-semibold text-on-ink transition-colors hover:bg-ink/90"
             >
               {t.landing.finalTranscript}
               <ForwardArrow className="h-4 w-4" />

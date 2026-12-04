@@ -3,16 +3,60 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-surface: 255 255 255;
+    --color-paper: 247 247 245;
+    --color-ink: 17 17 17;
+    --color-on-ink: 255 255 255;
+    --color-muted: 92 92 89;
+    --color-rule: 229 229 224;
+    --color-cobalt: 29 78 216;
+    --color-success: 4 120 87;
+    --color-danger: 185 28 28;
+    --color-danger-soft: 254 242 242;
+    --color-warning: 146 64 14;
+    --scrollbar-track: #f7f7f5;
+    --scrollbar-thumb: #d4d4d0;
+    --scrollbar-thumb-hover: #a3a39e;
+    color-scheme: light;
+  }
+
+  .dark {
+    --color-surface: 15 17 20;
+    --color-paper: 24 27 31;
+    --color-ink: 242 243 240;
+    --color-on-ink: 17 17 17;
+    --color-muted: 166 166 161;
+    --color-rule: 55 59 64;
+    --color-cobalt: 96 165 250;
+    --color-success: 52 211 153;
+    --color-danger: 248 113 113;
+    --color-danger-soft: 69 26 26;
+    --color-warning: 251 191 36;
+    --scrollbar-track: #181b1f;
+    --scrollbar-thumb: #454a50;
+    --scrollbar-thumb-hover: #626971;
+    color-scheme: dark;
+  }
+
   html {
-    background-color: #ffffff;
-    color: #111111;
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-ink));
     scroll-behavior: smooth;
   }
 
   body {
-    background-color: #ffffff;
-    color: #111111;
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-ink));
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  a,
+  button,
+  input,
+  select,
+  textarea {
+    border-radius: 0.5rem;
   }
 
   ::-webkit-scrollbar {
@@ -20,13 +64,13 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #f7f7f5;
+    background: var(--scrollbar-track);
   }
   ::-webkit-scrollbar-thumb {
-    background: #d4d4d0;
+    background: var(--scrollbar-thumb);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #a3a39e;
+    background: var(--scrollbar-thumb-hover);
   }
 }
 

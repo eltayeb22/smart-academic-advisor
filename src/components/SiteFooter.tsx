@@ -12,7 +12,7 @@ export default function SiteFooter() {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
             <div className="flex items-center gap-3">
-              <span className="flex h-6 w-6 items-center justify-center bg-ink text-[11px] font-bold text-white">
+              <span className="flex h-6 w-6 items-center justify-center bg-ink text-[11px] font-bold text-on-ink">
                 SA
               </span>
               <span className="text-sm font-bold text-ink">{t.common.brandFull}</span>

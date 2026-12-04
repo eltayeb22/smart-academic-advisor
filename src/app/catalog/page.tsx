@@ -42,7 +42,7 @@ export default function CatalogPage() {
   }, [courses, search, levelFilter]);
 
   return (
-    <main className="bg-white text-ink">
+    <main className="bg-surface text-ink">
       {/* Header Band */}
       <section className="border-b border-rule bg-paper">
         <div className="mx-auto max-w-6xl px-6 py-12">
@@ -61,7 +61,7 @@ export default function CatalogPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t.catalog.searchPlaceholder}
-              className="w-full border border-rule bg-white py-2.5 ps-10 pe-3 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
+              className="w-full border border-rule bg-surface py-2.5 ps-10 pe-3 text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none"
             />
           </div>
 
@@ -121,10 +121,10 @@ export default function CatalogPage() {
                   const isEligible = !isPassed && !isRegistered && missing.length === 0;
 
                   let statusText: string = t.catalog.statusLocked;
-                  let statusClass = "text-amber-800";
+                  let statusClass = "text-warning";
                   if (isPassed) {
                     statusText = t.catalog.statusPassed;
-                    statusClass = "text-emerald-700";
+                    statusClass = "text-success";
                   } else if (isRegistered) {
                     statusText = t.catalog.statusRegistered;
                     statusClass = "text-cobalt";
@@ -156,7 +156,7 @@ export default function CatalogPage() {
                               return (
                                 <li
                                   key={p.code}
-                                  className={done ? "text-emerald-700" : "text-ink"}
+                                  className={done ? "text-success" : "text-ink"}
                                 >
                                   {p.name}
                                   <span className="ms-1.5 font-mono text-[11px] text-muted">

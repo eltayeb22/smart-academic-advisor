@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import Link from "next/link";
 import { Download, Eye, EyeOff, KeyRound, Loader2, Plus, Search, Trash2, Upload } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
@@ -18,6 +19,15 @@ import type { CourseRecord, RegisteredCourseRecord, StudentRecord } from "@/lib/
 
 type ToolPanel = "add" | "import" | "profile";
 type ImportMode = "ai" | "paste" | "backup";
+type AddCourseField =
+  | "course"
+  | "customCode"
+  | "customTitle"
+  | "customCredits"
+  | "status"
+  | "semester"
+  | "grade";
+type AddCourseErrors = Partial<Record<AddCourseField, string>>;
 
 export default function TranscriptPage() {
   const { lang, dir, t } = useLanguage();
@@ -41,10 +51,11 @@ export default function TranscriptPage() {
   const [selectedCode, setSelectedCode] = useState<string>(courses[0]?.code ?? "");
   const [customCode, setCustomCode] = useState("");
   const [customTitle, setCustomTitle] = useState("");
-  const [customCredits, setCustomCredits] = useState(3);
+  const [customCredits, setCustomCredits] = useState("3");
   const [addStatus, setAddStatus] = useState<"Complete" | "Registered">("Complete");
   const [addSemester, setAddSemester] = useState("Fall 2026/2027");
   const [addGrade, setAddGrade] = useState("B+");
+  const [addErrors, setAddErrors] = useState<AddCourseErrors>({});
 
   // Profile fields
   const [profName, setProfName] = useState(student.student_name);
@@ -111,31 +122,65 @@ export default function TranscriptPage() {
   const failedCodes = getActiveFailedCodes(student);
   const regCredits = student.registered_courses.reduce((s, r) => s + r.credit_hours, 0);
 
-  const handleAddCourse = () => {
+  const clearAddError = (field: AddCourseField) => {
+    setAddErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const handleAddCourse = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const isCustom = selectedCode === "CUSTOM" || !courses.length;
+    const errors: AddCourseErrors = {};
     let code = "";
     let title = "";
-    let creditHours = 3;
+    let creditHours = 0;
 
-    if (selectedCode === "CUSTOM" || !courses.length) {
+    if (isCustom) {
       code = customCode.trim();
-      title = customTitle.trim() || code;
-      creditHours = Number(customCredits) || 3;
+      title = customTitle.trim();
+      creditHours = Number(customCredits);
+      if (!code) errors.customCode = t.transcript.addCourseErrors.codeRequired;
+      if (!title) errors.customTitle = t.transcript.addCourseErrors.titleRequired;
+      if (!customCredits.trim()) {
+        errors.customCredits = t.transcript.addCourseErrors.creditsRequired;
+      } else if (!Number.isInteger(creditHours) || creditHours < 1 || creditHours > 6) {
+        errors.customCredits = t.transcript.addCourseErrors.creditsInvalid;
+      }
     } else {
-      const found = courses.find((c) => c.code === selectedCode);
-      if (!found) return;
-      code = found.code;
-      title = found.name;
-      creditHours = found.credit_hours;
+      const found = filteredCatalog.find((course) => course.code === selectedCode);
+      if (!found) {
+        errors.course = t.transcript.addCourseErrors.courseRequired;
+      } else {
+        code = found.code;
+        title = found.name;
+        creditHours = found.credit_hours;
+      }
     }
 
-    if (!code) return;
+    if (!addSemester.trim()) errors.semester = t.transcript.addCourseErrors.semesterRequired;
+    if (addStatus !== "Complete" && addStatus !== "Registered") {
+      errors.status = t.transcript.addCourseErrors.statusInvalid;
+    }
+    if (
+      addStatus === "Complete" &&
+      !(GRADE_OPTIONS as readonly string[]).includes(addGrade)
+    ) {
+      errors.grade = t.transcript.addCourseErrors.gradeInvalid;
+    }
+
+    setAddErrors(errors);
+    if (Object.keys(errors).length > 0) return;
 
     if (addStatus === "Registered") {
       const nextReg: RegisteredCourseRecord = {
         course_code: code,
         course_title: title,
         credit_hours: creditHours,
-        semester: addSemester.trim() || "Current",
+        semester: addSemester.trim(),
         status: "Registered",
       };
       setStudent({
@@ -148,7 +193,7 @@ export default function TranscriptPage() {
         course_title: title,
         credit_hours: creditHours,
         grade: addGrade,
-        semester: addSemester.trim() || "Unknown",
+        semester: addSemester.trim(),
       };
       setStudent(
         recalculateStudentRecord({
@@ -158,7 +203,7 @@ export default function TranscriptPage() {
       );
     }
 
-    if (selectedCode === "CUSTOM") {
+    if (isCustom) {
       setCustomCode("");
       setCustomTitle("");
     }
@@ -406,7 +451,7 @@ export default function TranscriptPage() {
     : t.transcript.syncGuestNote;
 
   return (
-    <main className="bg-white text-ink">
+    <main className="bg-surface text-ink">
       {/* Page Header */}
       <section className="border-b border-rule bg-paper">
         <div className="mx-auto max-w-6xl px-6 py-12">
@@ -414,7 +459,7 @@ export default function TranscriptPage() {
             <h1 className="text-3xl font-extrabold tracking-tight text-ink">{t.transcript.title}</h1>
             <div className="text-xs text-muted">
               {user ? (
-                <span className={syncStatus === "error" ? "text-red-700" : "text-muted"}>
+                <span className={syncStatus === "error" ? "text-danger" : "text-muted"}>
                   {syncLabel}
                 </span>
               ) : (
@@ -432,7 +477,7 @@ export default function TranscriptPage() {
       </section>
 
       {/* Editorial Metrics Strip */}
-      <section className="border-b border-rule bg-white">
+      <section className="border-b border-rule bg-surface">
         <div
           className={`mx-auto grid max-w-6xl grid-cols-2 divide-y divide-rule px-6 md:grid-cols-4 md:divide-x md:divide-y-0 ${
             dir === "rtl" ? "md:divide-x-reverse" : ""
@@ -467,8 +512,8 @@ export default function TranscriptPage() {
                 !hasCompleted
                   ? "text-ink"
                   : failedCodes.length > 0
-                  ? "text-red-700"
-                  : "text-emerald-700"
+                  ? "text-danger"
+                  : "text-success"
               }`}
             >
               {!hasCompleted
@@ -550,7 +595,7 @@ export default function TranscriptPage() {
                 <button
                   type="button"
                   onClick={() => setConfirmReset(true)}
-                  className="pb-3 text-xs font-medium text-red-700 hover:underline"
+                  className="pb-3 text-xs font-medium text-danger hover:underline"
                 >
                   {t.transcript.resetBtn}
                 </button>
@@ -558,13 +603,13 @@ export default function TranscriptPage() {
           </div>
 
           {confirmReset && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border border-red-300 bg-red-50 px-5 py-3.5 text-sm">
-              <span className="font-medium text-red-900">{t.transcript.resetConfirm}</span>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border border-danger/40 bg-danger-soft px-5 py-3.5 text-sm">
+              <span className="font-medium text-danger">{t.transcript.resetConfirm}</span>
               <div className="flex gap-3">
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="border border-rule bg-white px-4 py-1.5 text-xs font-semibold text-ink hover:bg-paper"
+                  className="border border-rule bg-surface px-4 py-1.5 text-xs font-semibold text-ink hover:bg-paper"
                 >
                   {t.common.cancel}
                 </button>
@@ -581,10 +626,14 @@ export default function TranscriptPage() {
 
           {/* Panel 1: Add Course */}
           {activePanel === "add" && (
-            <div className="border-x border-b border-rule bg-paper p-6">
+            <form
+              noValidate
+              onSubmit={handleAddCourse}
+              className="rounded-b-xl border-x border-b border-rule bg-paper p-6"
+            >
               <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
                 <div className="md:col-span-5">
-                  <label className="mb-1.5 block text-xs font-semibold text-muted">
+                  <label htmlFor="course-search" className="mb-1.5 block text-xs font-semibold text-muted">
                     {lang === "ar"
                       ? `ابحث في دليل الكلية (${filteredCatalog.length} مقرر)`
                       : `Search catalog (${filteredCatalog.length} courses)`}
@@ -592,23 +641,35 @@ export default function TranscriptPage() {
                   <div className="relative">
                     <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                     <input
+                      id="course-search"
                       type="text"
                       value={courseSearch}
-                      onChange={(e) => setCourseSearch(e.target.value)}
+                      onChange={(e) => {
+                        setCourseSearch(e.target.value);
+                        clearAddError("course");
+                      }}
                       placeholder={t.transcript.searchCoursePlaceholder}
-                      className="w-full border border-rule bg-white py-2 ps-9 pe-3 text-sm text-ink focus:border-ink focus:outline-none"
+                      className="w-full border border-rule bg-surface py-2 ps-9 pe-3 text-sm text-ink focus:border-ink focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="md:col-span-7">
-                  <label className="mb-1.5 block text-xs font-semibold text-muted">
+                  <label htmlFor="add-course" className="mb-1.5 block text-xs font-semibold text-muted">
                     {t.common.course}
                   </label>
                   <select
+                    id="add-course"
                     value={selectedCode}
-                    onChange={(e) => setSelectedCode(e.target.value)}
-                    className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                    onChange={(e) => {
+                      setSelectedCode(e.target.value);
+                      clearAddError("course");
+                    }}
+                    aria-invalid={Boolean(addErrors.course)}
+                    aria-describedby={addErrors.course ? "add-course-error" : undefined}
+                    className={`w-full border ${
+                      addErrors.course ? "border-danger" : "border-rule"
+                    } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                   >
                     {filteredCatalog.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -619,85 +680,165 @@ export default function TranscriptPage() {
                       {lang === "ar" ? "إدخال مقرر مخصص يدوياً" : "Enter custom course manually"}
                     </option>
                   </select>
+                  {addErrors.course && (
+                    <p id="add-course-error" role="alert" className="mt-1.5 text-xs text-danger">
+                      {addErrors.course}
+                    </p>
+                  )}
                 </div>
 
                 {(selectedCode === "CUSTOM" || !courses.length) && (
                   <>
                     <div className="md:col-span-3">
-                      <label className="mb-1.5 block text-xs font-semibold text-muted">
+                      <label htmlFor="custom-code" className="mb-1.5 block text-xs font-semibold text-muted">
                         {t.transcript.courseCode}
                       </label>
                       <input
+                        id="custom-code"
                         type="text"
                         value={customCode}
-                        onChange={(e) => setCustomCode(e.target.value)}
+                        onChange={(e) => {
+                          setCustomCode(e.target.value);
+                          clearAddError("customCode");
+                        }}
                         placeholder="CS101"
-                        className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                        aria-invalid={Boolean(addErrors.customCode)}
+                        aria-describedby={addErrors.customCode ? "custom-code-error" : undefined}
+                        className={`w-full border ${
+                          addErrors.customCode ? "border-danger" : "border-rule"
+                        } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                       />
+                      {addErrors.customCode && (
+                        <p id="custom-code-error" role="alert" className="mt-1.5 text-xs text-danger">
+                          {addErrors.customCode}
+                        </p>
+                      )}
                     </div>
                     <div className="md:col-span-6">
-                      <label className="mb-1.5 block text-xs font-semibold text-muted">
+                      <label htmlFor="custom-title" className="mb-1.5 block text-xs font-semibold text-muted">
                         {t.transcript.courseTitle}
                       </label>
                       <input
+                        id="custom-title"
                         type="text"
                         value={customTitle}
-                        onChange={(e) => setCustomTitle(e.target.value)}
+                        onChange={(e) => {
+                          setCustomTitle(e.target.value);
+                          clearAddError("customTitle");
+                        }}
                         placeholder={t.transcript.courseTitle}
-                        className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                        aria-invalid={Boolean(addErrors.customTitle)}
+                        aria-describedby={addErrors.customTitle ? "custom-title-error" : undefined}
+                        className={`w-full border ${
+                          addErrors.customTitle ? "border-danger" : "border-rule"
+                        } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                       />
+                      {addErrors.customTitle && (
+                        <p id="custom-title-error" role="alert" className="mt-1.5 text-xs text-danger">
+                          {addErrors.customTitle}
+                        </p>
+                      )}
                     </div>
                     <div className="md:col-span-3">
-                      <label className="mb-1.5 block text-xs font-semibold text-muted">
+                      <label htmlFor="custom-credits" className="mb-1.5 block text-xs font-semibold text-muted">
                         {t.transcript.creditHours}
                       </label>
                       <input
+                        id="custom-credits"
                         type="number"
-                        min={0}
+                        min={1}
                         max={6}
+                        step={1}
                         value={customCredits}
-                        onChange={(e) => setCustomCredits(Number(e.target.value))}
-                        className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                        onChange={(e) => {
+                          setCustomCredits(e.target.value);
+                          clearAddError("customCredits");
+                        }}
+                        aria-invalid={Boolean(addErrors.customCredits)}
+                        aria-describedby={addErrors.customCredits ? "custom-credits-error" : undefined}
+                        className={`w-full border ${
+                          addErrors.customCredits ? "border-danger" : "border-rule"
+                        } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                       />
+                      {addErrors.customCredits && (
+                        <p id="custom-credits-error" role="alert" className="mt-1.5 text-xs text-danger">
+                          {addErrors.customCredits}
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
 
                 <div className="md:col-span-4">
-                  <label className="mb-1.5 block text-xs font-semibold text-muted">
+                  <label htmlFor="add-status" className="mb-1.5 block text-xs font-semibold text-muted">
                     {t.common.status}
                   </label>
                   <select
+                    id="add-status"
                     value={addStatus}
-                    onChange={(e) => setAddStatus(e.target.value as "Complete" | "Registered")}
-                    className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                    onChange={(e) => {
+                      setAddStatus(e.target.value as "Complete" | "Registered");
+                      clearAddError("status");
+                      clearAddError("grade");
+                    }}
+                    aria-invalid={Boolean(addErrors.status)}
+                    aria-describedby={addErrors.status ? "add-status-error" : undefined}
+                    className={`w-full border ${
+                      addErrors.status ? "border-danger" : "border-rule"
+                    } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                   >
                     <option value="Complete">{t.transcript.addCompleted}</option>
                     <option value="Registered">{t.transcript.addRegistered}</option>
                   </select>
+                  {addErrors.status && (
+                    <p id="add-status-error" role="alert" className="mt-1.5 text-xs text-danger">
+                      {addErrors.status}
+                    </p>
+                  )}
                 </div>
 
                 <div className="md:col-span-4">
-                  <label className="mb-1.5 block text-xs font-semibold text-muted">
+                  <label htmlFor="add-semester" className="mb-1.5 block text-xs font-semibold text-muted">
                     {t.transcript.semester}
                   </label>
                   <input
+                    id="add-semester"
                     type="text"
                     value={addSemester}
-                    onChange={(e) => setAddSemester(e.target.value)}
-                    className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                    onChange={(e) => {
+                      setAddSemester(e.target.value);
+                      clearAddError("semester");
+                    }}
+                    aria-invalid={Boolean(addErrors.semester)}
+                    aria-describedby={addErrors.semester ? "add-semester-error" : undefined}
+                    className={`w-full border ${
+                      addErrors.semester ? "border-danger" : "border-rule"
+                    } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                   />
+                  {addErrors.semester && (
+                    <p id="add-semester-error" role="alert" className="mt-1.5 text-xs text-danger">
+                      {addErrors.semester}
+                    </p>
+                  )}
                 </div>
 
                 {addStatus === "Complete" && (
                   <div className="md:col-span-2">
-                    <label className="mb-1.5 block text-xs font-semibold text-muted">
+                    <label htmlFor="add-grade" className="mb-1.5 block text-xs font-semibold text-muted">
                       {t.transcript.grade}
                     </label>
                     <select
+                      id="add-grade"
                       value={addGrade}
-                      onChange={(e) => setAddGrade(e.target.value)}
-                      className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                      onChange={(e) => {
+                        setAddGrade(e.target.value);
+                        clearAddError("grade");
+                      }}
+                      aria-invalid={Boolean(addErrors.grade)}
+                      aria-describedby={addErrors.grade ? "add-grade-error" : undefined}
+                      className={`w-full border ${
+                        addErrors.grade ? "border-danger" : "border-rule"
+                      } bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none`}
                     >
                       {GRADE_OPTIONS.map((g) => (
                         <option key={g} value={g}>
@@ -705,6 +846,11 @@ export default function TranscriptPage() {
                         </option>
                       ))}
                     </select>
+                    {addErrors.grade && (
+                      <p id="add-grade-error" role="alert" className="mt-1.5 text-xs text-danger">
+                        {addErrors.grade}
+                      </p>
+                    )}
                   </div>
                 )}
 
@@ -714,21 +860,20 @@ export default function TranscriptPage() {
                   }`}
                 >
                   <button
-                    type="button"
-                    onClick={handleAddCourse}
-                    className="inline-flex w-full items-center justify-center gap-1.5 bg-ink px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-neutral-800"
+                    type="submit"
+                    className="inline-flex w-full items-center justify-center gap-1.5 bg-ink px-4 py-2 text-sm font-semibold text-on-ink transition-colors hover:bg-ink/90"
                   >
                     <Plus className="h-4 w-4" />
                     {t.common.add}
                   </button>
                 </div>
               </div>
-            </div>
+            </form>
           )}
 
           {/* Panel 2: Import & Backup */}
           {activePanel === "import" && (
-            <div className="border-x border-b border-rule bg-paper p-6">
+            <div className="rounded-b-xl border-x border-b border-rule bg-paper p-6">
               <div className="flex flex-wrap gap-6 border-b border-rule pb-3 text-xs">
                 {(
                   [
@@ -757,14 +902,14 @@ export default function TranscriptPage() {
                   <p className="text-sm text-muted">{t.transcript.uploadSubtitle}</p>
 
                   {/* BYOK Gemini API Key inline input for PDF/image parsing */}
-                  <div className="border border-rule bg-white p-4">
+                  <div className="rounded-lg border border-rule bg-surface p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
                         <KeyRound className="h-3.5 w-3.5 text-muted" />
                         {t.transcript.apiKeyLabel}
                       </label>
                       {geminiApiKey && (
-                        <span className="text-xs font-medium text-emerald-700">
+                        <span className="text-xs font-medium text-success">
                           {t.transcript.apiKeySaved}
                         </span>
                       )}
@@ -776,7 +921,7 @@ export default function TranscriptPage() {
                           value={keyDraft}
                           onChange={(e) => setKeyDraft(e.target.value)}
                           placeholder={t.transcript.apiKeyPlaceholder}
-                          className="w-full border border-rule bg-white py-2 ps-3 pe-9 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+                          className="w-full border border-rule bg-surface py-2 ps-3 pe-9 font-mono text-xs text-ink focus:border-ink focus:outline-none"
                         />
                         <button
                           type="button"
@@ -790,7 +935,7 @@ export default function TranscriptPage() {
                       <button
                         type="button"
                         onClick={handleSaveApiKey}
-                        className="bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-neutral-800"
+                        className="bg-ink px-4 py-2 text-xs font-semibold text-on-ink hover:bg-ink/90"
                       >
                         {t.common.save}
                       </button>
@@ -798,7 +943,7 @@ export default function TranscriptPage() {
                         <button
                           type="button"
                           onClick={handleClearApiKey}
-                          className="border border-rule bg-white px-3 py-2 text-xs font-medium text-muted hover:border-ink hover:text-ink"
+                          className="border border-rule bg-surface px-3 py-2 text-xs font-medium text-muted hover:border-ink hover:text-ink"
                         >
                           {t.transcript.clearApiKey}
                         </button>
@@ -806,13 +951,13 @@ export default function TranscriptPage() {
                     </div>
                     <p className="mt-2 text-xs text-muted">{t.transcript.apiKeyHint}</p>
                     {keySavedFlash && (
-                      <p className="mt-1 text-xs font-medium text-emerald-700">
+                      <p className="mt-1 text-xs font-medium text-success">
                         {t.transcript.apiKeySaved}
                       </p>
                     )}
                   </div>
 
-                  <label className="flex cursor-pointer items-center justify-center gap-3 border border-dashed border-neutral-400 bg-white px-6 py-8 text-sm text-ink transition-colors hover:border-ink">
+                  <label className="flex cursor-pointer items-center justify-center gap-3 border border-dashed border-muted bg-surface px-6 py-8 text-sm text-ink transition-colors hover:border-ink">
                     {uploading ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -850,16 +995,17 @@ export default function TranscriptPage() {
                     onChange={(e) => setPortalText(e.target.value)}
                     rows={5}
                     placeholder={"02-24-00101\tLinear Algebra\tFall 2023/2024\t3\tB+\tComplete"}
-                    className="w-full border border-rule bg-white p-3 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+                    className="w-full border border-rule bg-surface p-3 font-mono text-xs text-ink focus:border-ink focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={parsingPaste || !portalText.trim()}
+                    aria-busy={parsingPaste}
                     onClick={handleParsePaste}
-                    className="inline-flex items-center gap-2 bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800 disabled:opacity-40"
+                    className="inline-flex items-center gap-2 bg-ink px-5 py-2.5 text-sm font-semibold text-on-ink hover:bg-ink/90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {parsingPaste && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {t.transcript.parsePortalBtn}
+                    {parsingPaste ? t.transcript.parsing : t.transcript.parsePortalBtn}
                   </button>
                 </div>
               )}
@@ -869,7 +1015,7 @@ export default function TranscriptPage() {
                   <button
                     type="button"
                     onClick={handleExportJson}
-                    className="inline-flex items-center gap-2 border border-ink bg-white px-4 py-2 text-sm font-semibold text-ink hover:bg-neutral-100"
+                    className="inline-flex items-center gap-2 border border-ink bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-paper"
                   >
                     <Download className="h-4 w-4" />
                     {t.transcript.exportJson}
@@ -877,12 +1023,12 @@ export default function TranscriptPage() {
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="inline-flex items-center gap-2 border border-rule bg-white px-4 py-2 text-sm font-semibold text-ink hover:border-ink"
+                    className="inline-flex items-center gap-2 border border-rule bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-ink"
                   >
                     <Download className="h-4 w-4" />
                     {t.transcript.exportCsv}
                   </button>
-                  <label className="inline-flex cursor-pointer items-center gap-2 bg-ink px-4 py-2 text-sm font-semibold text-white hover:bg-neutral-800">
+                  <label className="inline-flex cursor-pointer items-center gap-2 bg-ink px-4 py-2 text-sm font-semibold text-on-ink hover:bg-ink/90">
                     <Upload className="h-4 w-4" />
                     {t.transcript.importJson}
                     <input
@@ -900,10 +1046,12 @@ export default function TranscriptPage() {
 
               {feedback && (
                 <p
+                  role={feedback.type === "err" ? "alert" : "status"}
+                  aria-live={feedback.type === "err" ? "assertive" : "polite"}
                   className={`mt-4 border-s-2 ps-3 text-sm ${
                     feedback.type === "ok"
-                      ? "border-emerald-700 text-emerald-800"
-                      : "border-red-700 text-red-800"
+                      ? "border-success text-success"
+                      : "border-danger text-danger"
                   }`}
                 >
                   {feedback.text}
@@ -914,7 +1062,7 @@ export default function TranscriptPage() {
 
           {/* Panel 3: Student Profile + Academic Year + Gemini API Key */}
           {activePanel === "profile" && (
-            <div className="space-y-6 border-x border-b border-rule bg-paper p-6">
+            <div className="space-y-6 rounded-b-xl border-x border-b border-rule bg-paper p-6">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-muted">
@@ -924,7 +1072,7 @@ export default function TranscriptPage() {
                     type="text"
                     value={profName}
                     onChange={(e) => setProfName(e.target.value)}
-                    className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                    className="w-full border border-rule bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
                 <div>
@@ -936,7 +1084,7 @@ export default function TranscriptPage() {
                     value={profId}
                     onChange={(e) => setProfId(e.target.value)}
                     placeholder="2401246443"
-                    className="w-full border border-rule bg-white px-3 py-2 font-mono text-sm text-ink focus:border-ink focus:outline-none"
+                    className="w-full border border-rule bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
                 <div>
@@ -948,7 +1096,7 @@ export default function TranscriptPage() {
                     value={profYear}
                     onChange={(e) => setProfYear(e.target.value)}
                     placeholder={t.transcript.academicYearPlaceholder}
-                    className="w-full border border-rule bg-white px-3 py-2 font-mono text-sm text-ink focus:border-ink focus:outline-none"
+                    className="w-full border border-rule bg-surface px-3 py-2 font-mono text-sm text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
                 <div>
@@ -959,7 +1107,7 @@ export default function TranscriptPage() {
                     type="text"
                     value={profMajor}
                     onChange={(e) => setProfMajor(e.target.value)}
-                    className="w-full border border-rule bg-white px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
+                    className="w-full border border-rule bg-surface px-3 py-2 text-sm text-ink focus:border-ink focus:outline-none"
                   />
                 </div>
               </div>
@@ -968,12 +1116,12 @@ export default function TranscriptPage() {
                 <button
                   type="button"
                   onClick={handleSaveProfile}
-                  className="bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-neutral-800"
+                  className="bg-ink px-5 py-2 text-sm font-semibold text-on-ink hover:bg-ink/90"
                 >
                   {t.common.save}
                 </button>
                 {profSaved && (
-                  <span className="text-xs font-medium text-emerald-700">{t.common.saved}</span>
+                  <span className="text-xs font-medium text-success">{t.common.saved}</span>
                 )}
               </div>
 
@@ -985,7 +1133,7 @@ export default function TranscriptPage() {
                     {t.transcript.apiKeyLabel}
                   </label>
                   {geminiApiKey && (
-                    <span className="text-xs font-medium text-emerald-700">
+                    <span className="text-xs font-medium text-success">
                       {t.transcript.apiKeySaved}
                     </span>
                   )}
@@ -997,7 +1145,7 @@ export default function TranscriptPage() {
                       value={keyDraft}
                       onChange={(e) => setKeyDraft(e.target.value)}
                       placeholder={t.transcript.apiKeyPlaceholder}
-                      className="w-full border border-rule bg-white py-2 ps-3 pe-9 font-mono text-xs text-ink focus:border-ink focus:outline-none"
+                      className="w-full border border-rule bg-surface py-2 ps-3 pe-9 font-mono text-xs text-ink focus:border-ink focus:outline-none"
                     />
                     <button
                       type="button"
@@ -1011,7 +1159,7 @@ export default function TranscriptPage() {
                   <button
                     type="button"
                     onClick={handleSaveApiKey}
-                    className="bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-neutral-800"
+                    className="bg-ink px-4 py-2 text-xs font-semibold text-on-ink hover:bg-ink/90"
                   >
                     {t.common.save}
                   </button>
@@ -1019,7 +1167,7 @@ export default function TranscriptPage() {
                     <button
                       type="button"
                       onClick={handleClearApiKey}
-                      className="border border-rule bg-white px-3 py-2 text-xs font-medium text-muted hover:border-ink hover:text-ink"
+                      className="border border-rule bg-surface px-3 py-2 text-xs font-medium text-muted hover:border-ink hover:text-ink"
                     >
                       {t.transcript.clearApiKey}
                     </button>
@@ -1027,7 +1175,7 @@ export default function TranscriptPage() {
                 </div>
                 <p className="mt-2 text-xs text-muted">{t.transcript.apiKeyHint}</p>
                 {keySavedFlash && (
-                  <p className="mt-1 text-xs font-medium text-emerald-700">
+                  <p className="mt-1 text-xs font-medium text-success">
                     {t.transcript.apiKeySaved}
                   </p>
                 )}
@@ -1087,7 +1235,7 @@ export default function TranscriptPage() {
                                 credit_hours: Math.max(0, Math.min(6, Number(e.target.value))),
                               })
                             }
-                            className="w-14 border border-rule bg-white px-2 py-1 text-center font-mono text-xs tabular-nums text-ink focus:border-ink focus:outline-none"
+                            className="w-14 border border-rule bg-surface px-2 py-1 text-center font-mono text-xs tabular-nums text-ink focus:border-ink focus:outline-none"
                           />
                         </td>
                         <td className="px-4 py-3">
@@ -1097,14 +1245,14 @@ export default function TranscriptPage() {
                             onChange={(e) =>
                               handleUpdateCompleted(idx, { semester: e.target.value })
                             }
-                            className="w-32 border border-rule bg-white px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
+                            className="w-32 border border-rule bg-surface px-2 py-1 text-xs text-ink focus:border-ink focus:outline-none"
                           />
                         </td>
                         <td className="px-4 py-3">
                           <select
                             value={c.grade}
                             onChange={(e) => handleUpdateCompleted(idx, { grade: e.target.value })}
-                            className="border border-rule bg-white px-2 py-1 font-mono text-xs font-semibold text-ink focus:border-ink focus:outline-none"
+                            className="border border-rule bg-surface px-2 py-1 font-mono text-xs font-semibold text-ink focus:border-ink focus:outline-none"
                           >
                             {GRADE_OPTIONS.map((g) => (
                               <option key={g} value={g}>
@@ -1118,7 +1266,7 @@ export default function TranscriptPage() {
                         </td>
                         <td
                           className={`px-4 py-3 text-xs font-semibold ${
-                            passed ? "text-emerald-700" : "text-red-700"
+                            passed ? "text-success" : "text-danger"
                           }`}
                         >
                           {passed
@@ -1133,7 +1281,7 @@ export default function TranscriptPage() {
                           <button
                             type="button"
                             onClick={() => handleDeleteCompleted(idx)}
-                            className="p-1 text-muted hover:text-red-700"
+                            className="p-1 text-muted hover:text-danger"
                             aria-label={t.common.delete}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -1187,7 +1335,7 @@ export default function TranscriptPage() {
                   <button
                     type="button"
                     onClick={() => handleDeleteRegistered(idx)}
-                    className="p-1 text-muted hover:text-red-700"
+                    className="p-1 text-muted hover:text-danger"
                     aria-label={t.common.delete}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -1198,7 +1346,7 @@ export default function TranscriptPage() {
           )}
 
           {finalizeOpen && student.registered_courses.length > 0 && (
-            <div className="mt-4 border border-rule bg-paper p-6">
+            <div className="mt-4 rounded-xl border border-rule bg-paper p-6">
               <h3 className="text-sm font-bold text-ink">{t.transcript.finalizeConfirm}</h3>
               <div className="mt-4 divide-y divide-rule">
                 {student.registered_courses.map((r, idx) => (
@@ -1212,7 +1360,7 @@ export default function TranscriptPage() {
                       onChange={(e) =>
                         setFinalGrades((prev) => ({ ...prev, [idx]: e.target.value }))
                       }
-                      className="border border-rule bg-white px-3 py-1 font-mono text-xs font-semibold text-ink"
+                      className="border border-rule bg-surface px-3 py-1 font-mono text-xs font-semibold text-ink"
                     >
                       {GRADE_OPTIONS.map((g) => (
                         <option key={g} value={g}>
@@ -1226,7 +1374,7 @@ export default function TranscriptPage() {
               <button
                 type="button"
                 onClick={handleFinalizeSemester}
-                className="mt-5 bg-ink px-6 py-2.5 text-sm font-semibold text-white hover:bg-neutral-800"
+                className="mt-5 bg-ink px-6 py-2.5 text-sm font-semibold text-on-ink hover:bg-ink/90"
               >
                 {t.common.confirm}
               </button>

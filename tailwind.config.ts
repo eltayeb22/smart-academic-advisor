@@ -1,6 +1,7 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -13,11 +14,17 @@ const config: Config = {
         mono: ["IBM Plex Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       colors: {
-        paper: "#F7F7F5",
-        ink: "#111111",
-        muted: "#5C5C59",
-        rule: "#E5E5E0",
-        cobalt: "#1D4ED8",
+        surface: "rgb(var(--color-surface) / <alpha-value>)",
+        paper: "rgb(var(--color-paper) / <alpha-value>)",
+        ink: "rgb(var(--color-ink) / <alpha-value>)",
+        "on-ink": "rgb(var(--color-on-ink) / <alpha-value>)",
+        muted: "rgb(var(--color-muted) / <alpha-value>)",
+        rule: "rgb(var(--color-rule) / <alpha-value>)",
+        cobalt: "rgb(var(--color-cobalt) / <alpha-value>)",
+        success: "rgb(var(--color-success) / <alpha-value>)",
+        danger: "rgb(var(--color-danger) / <alpha-value>)",
+        "danger-soft": "rgb(var(--color-danger-soft) / <alpha-value>)",
+        warning: "rgb(var(--color-warning) / <alpha-value>)",
       },
     },
   },
