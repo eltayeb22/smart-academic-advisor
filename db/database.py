@@ -29,9 +29,12 @@ def _resolve_database_url(explicit_url: Optional[str] = None) -> str:
     else:
         raw_url = os.getenv("DATABASE_URL", "").strip()
     if raw_url:
-        # Normalize legacy postgres:// URLs (Neon/Heroku/Supabase) for SQLAlchemy 2.0
+        # Normalize legacy postgres:// URLs (Neon/Heroku/Supabase) and pin the
+        # psycopg (v3) driver that ships with the production requirements.
         if raw_url.startswith("postgres://"):
-            return "postgresql://" + raw_url[len("postgres://") :]
+            raw_url = "postgresql://" + raw_url[len("postgres://") :]
+        if raw_url.startswith("postgresql://"):
+            raw_url = "postgresql+psycopg://" + raw_url[len("postgresql://") :]
         return raw_url
 
     # Local SQLite default (with read-only serverless fallback to /tmp)

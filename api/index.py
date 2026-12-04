@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+import logging
 import os
 import sys
 import time
@@ -129,8 +130,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize database schema and mount authentication / persistence routes
-init_db()
+# Initialize database schema and mount authentication / persistence routes.
+# Keep the API bootable even if the database is temporarily unreachable so the
+# curriculum, GPA and assistant endpoints keep working.
+try:
+    init_db()
+except Exception:
+    logging.getLogger("academic_advisor.db").exception(
+        "Database initialization failed; persistence features will be unavailable."
+    )
 app.include_router(auth_router)
 
 
