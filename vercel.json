@@ -1,7 +1,14 @@
 {
   "functions": {
     "api/index.py": {
+      "runtime": "@vercel/python@37.0.0",
       "maxDuration": 30
+    },
+    "api/ping.py": {
+      "runtime": "@vercel/python@37.0.0"
+    },
+    "api/diag.py": {
+      "runtime": "@vercel/python@37.0.0"
     }
   },
   "rewrites": [
